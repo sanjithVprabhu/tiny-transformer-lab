@@ -94,9 +94,14 @@ button,select,input{font:inherit;color:inherit}
 .nav .gl{font-size:13px;color:var(--mut);margin-right:2px}
 .vbtn{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 11px;cursor:pointer;font-size:13px;white-space:nowrap}
 .vbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.map{margin:8px 0 2px;overflow-x:auto}.map svg{width:100%;min-width:760px;height:auto;display:block}
+.map g[data-v]{cursor:pointer}.map g[data-v]:hover rect{stroke:var(--pos)}
+.notes{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.notes textarea{width:100%;min-height:96px;font:13px/1.5 ui-monospace,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;box-sizing:border-box}
+.notes .row{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}.notes button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:13px}.notes .hint{font-size:12px;color:var(--mut)}
 </style>
 <section class="band" style="padding-top:0;padding-bottom:6px" aria-label="Tokens and steps">
   <div class="strip" id="strip" role="group" aria-label="Token positions"></div>
+  <div class="map" id="map" aria-label="Architecture map: click a step"></div>
   <div class="nav" id="nav"></div>
 </section>
 
@@ -515,6 +520,15 @@ function renderEq(e) {
     (rows.length ? `<details ${rows.length <= 16 ? "open" : ""}><summary>${esc(e.termsTitle || `All ${rows.length} terms, largest first`)}${showSum && !hideRes ? ` · they add up to ${fmt(sum)}` : ""}</summary><div class="scroll"><table>${head}${rows.map(tr).join("")}</table></div></details>` : "") +
     (hideRes ? `<div class="quiz"><label for="qIn">Your answer</label><input id="qIn" inputmode="decimal" autocomplete="off"><button id="qChk">Check</button><button id="qRev">Reveal</button><span id="qMsg"></span></div>`
              : Number.isNaN(e.value) ? "" : `<div class="res"><span>${esc(e.dirWord)} =</span><span class="num">${fmt(e.value)}</span></div>`);
+  const nk = `notes|${S.stage}|${S.a}+${S.b}|${S.seq}|${S.loss}|${S.dir}|${S.view}|${S.t}|${S.sel ? S.sel.key + S.sel.idx : ""}`;
+  let saved = ""; try { saved = localStorage.getItem(nk) || ""; } catch (_) {}
+  box.insertAdjacentHTML("beforeend", `<div class="notes"><label for="nIn"><b>My working</b> <span class="hint">(type or transcribe your handwritten steps; saved in this browser)</span></label><textarea id="nIn" placeholder="e.g. rms = sqrt(7.992/32) = 0.4998 ...">${esc(saved)}</textarea><div class="row"><button id="nCopy">Copy for Claude to check</button><span class="hint" id="nMsg"></span></div></div>`);
+  $("nIn").oninput = () => { try { localStorage.setItem(nk, $("nIn").value); } catch (_) {} };
+  $("nCopy").onclick = () => {
+    const ctx = `Check my working.\nStage: ${["untrained", "pretrained", "SFT", "RL"][S.stage]} | problem ${S.a}+${S.b} | sequence: ${S.seq} | loss on: ${S.loss}\nStep: ${S.view} | direction: ${S.dir === "fwd" ? "forward" : "backward"} | position ${S.t} (token "${show(TK.vocab[R.ids[S.t]])}")\nNeuron: ${e.title}\nMy working:\n${$("nIn").value}`;
+    const done = () => { $("nMsg").textContent = "Copied: paste it into the chat"; };
+    try { navigator.clipboard.writeText(ctx).then(done, () => { $("nIn").value += "\n\n" + ctx; done(); }); } catch (_) { $("nMsg").textContent = "Copy blocked: select the text above"; }
+  };
   if (hideRes) {
     $("qChk").onclick = () => { const v = parseFloat(($("qIn").value || "").replace("−", "-")); const m = $("qMsg");
       if (!isFinite(v)) { m.textContent = "Enter a number first"; m.className = "bad"; return; }
@@ -530,8 +544,34 @@ function renderStrip() {
     return `<button class="chip ${t < R.pr.length - 1 ? "p" : ""}" data-t="${t}" aria-pressed="${t === S.t}"><div class="i">${t}</div><div class="t">${esc(show(TK.vocab[id]))}</div><div class="g">→${esc(show(TK.vocab[R.targets[t]]))}</div><div class="bar" title="p(next) = ${fmt(pt)}"><i style="width:${(100 * pt).toFixed(1)}%;${R.mask[t] ? "" : "opacity:.35"}"></i></div></button>`;
   }).join("");
 }
+function renderMap() {
+  const W = 66, G = 10, box = (x, y, w, v, label, sub) => {
+    const on = S.view === v;
+    return `<g data-v="${v}" role="button" tabindex="0" aria-label="${esc(label)}"><rect x="${x}" y="${y}" width="${w}" height="38" rx="7" fill="${on ? "var(--ink)" : "var(--panel)"}" stroke="${on ? "var(--ink)" : "var(--line)"}"/>` +
+      `<text x="${x + w / 2}" y="${y + (sub ? 16 : 23)}" text-anchor="middle" font-size="12" fill="${on ? "var(--bg)" : "var(--ink)"}">${esc(label)}</text>` +
+      (sub ? `<text x="${x + w / 2}" y="${y + 30}" text-anchor="middle" font-size="10" fill="${on ? "var(--bg)" : "var(--mut)"}">${esc(sub)}</text>` : "") + `</g>`;
+  };
+  let o = `<svg viewBox="0 0 1000 150" role="img" aria-label="Model architecture">`;
+  o += `<defs><marker id="mar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--mut)" stroke-width="1.5"/></marker></defs>`;
+  o += box(10, 52, 80, "embed", "Embedding", "31 × 32");
+  for (let l = 0; l < 2; l++) {
+    const X = 112 + l * 392;
+    o += `<rect x="${X - 8}" y="6" width="386" height="128" rx="12" fill="none" stroke="var(--line)" stroke-dasharray="4 4"/>`;
+    o += `<text x="${X}" y="20" font-size="12" fill="var(--mut)">Layer ${l + 1}</text>`;
+    [["norm1", "Norm", "g1"], ["qkv", "Q K V", "3×32×32"], ["rope", "RoPE", "rotate"], ["attn", "Attention", "2 heads"], ["wo", "W_O  +", "add back"]]
+      .forEach(([k, lab, sub], i) => { o += box(X + i * (W + G), 28, W, `${l}:${k}`, lab, sub); if (i < 4) o += `<line x1="${X + i * (W + G) + W}" y1="47" x2="${X + (i + 1) * (W + G) - 1}" y2="47" stroke="var(--mut)" marker-end="url(#mar)"/>`; });
+    [["norm2", "Norm", "g2", 0, W], ["swiglu", "SwiGLU", "gate ⊙ up, 64", W + G, 142], ["down", "W_down  +", "add back", W + G + 152, 142]]
+      .forEach(([k, lab, sub, dx, w], i) => { o += box(X + dx, 86, w, `${l}:${k}`, lab, sub); if (i < 2) o += `<line x1="${X + dx + w}" y1="105" x2="${X + (i ? W + G + 152 : W + G) - 1}" y2="105" stroke="var(--mut)" marker-end="url(#mar)"/>`; });
+    o += `<path d="M${X + 4 * (W + G) + W / 2} 66 L${X + 4 * (W + G) + W / 2} 76 L${X + W / 2} 76 L${X + W / 2} 85" fill="none" stroke="var(--mut)" marker-end="url(#mar)"/>`;
+  }
+  o += `<line x1="90" y1="71" x2="103" y2="71" stroke="var(--mut)" marker-end="url(#mar)"/><line x1="482" y1="105" x2="495" y2="105" stroke="var(--mut)" marker-end="url(#mar)"/><line x1="874" y1="105" x2="893" y2="80" stroke="var(--mut)" marker-end="url(#mar)"/>`;
+  o += box(896, 52, 94, "out", "Output", "W_out, softmax");
+  o += `<text x="500" y="146" text-anchor="middle" font-size="10" fill="var(--mut)">x (32 numbers per token) flows left to right; each "+" adds its block's output back into x. Click any box.</text></svg>`;
+  $("map").innerHTML = o;
+}
 function renderNav() {
   const groups = [...new Set(VIEWS.map(v => v.g))];
+  renderMap();
   $("nav").innerHTML = groups.map(g => `<div class="grp"><span class="gl">${esc(g)}</span>${VIEWS.filter(v => v.g === g).map(v => `<button class="vbtn" data-v="${v.id}" aria-pressed="${v.id === S.view}">${esc(v.label)}</button>`).join("")}</div>`).join("") +
     (S.view.endsWith(":attn") ? `<div class="grp"><span class="gl">Head</span><button class="vbtn" data-h="0" aria-pressed="${S.head === 0}">1</button><button class="vbtn" data-h="1" aria-pressed="${S.head === 1}">2</button></div>` : "");
 }
@@ -612,6 +652,8 @@ function boot() {
   CFG = DATA.cfg; D = CFG.D; H = CFG.H; dh = D / CFG.n_heads; V = TK.vocab.length;
   full(); renderTraining(); drawCharts();
   $("strip").onclick = ev => { const c = ev.target.closest(".chip"); if (!c) return; S.t = +c.dataset.t; S.sel = null; revealed = false; renderStrip(); drawNet(); drawHM(); };
+  $("map").onclick = ev => { const g = ev.target.closest("[data-v]"); if (!g) return; S.view = g.dataset.v; S.sel = null; revealed = false; renderNav(); drawNet(); };
+  $("map").onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { const g = ev.target.closest("[data-v]"); if (g) { ev.preventDefault(); S.view = g.dataset.v; S.sel = null; revealed = false; renderNav(); drawNet(); } } };
   $("nav").onclick = ev => { const bn = ev.target.closest("button"); if (!bn) return; if (bn.dataset.h) S.head = +bn.dataset.h; else S.view = bn.dataset.v; S.sel = null; revealed = false; renderNav(); drawNet(); };
   $("net").onclick = ev => { const n = ev.target.closest("circle"); if (!n) return; S.sel = { key: n.dataset.k, idx: +n.dataset.i }; revealed = false; drawNet(); };
   $("hm").onclick = ev => { const r = ev.target.closest("rect"); if (!r || +r.dataset.s > +r.dataset.t) return; S.t = +r.dataset.t; S.view = `${S.hmL}:attn`; S.head = S.hmH; S.sel = { key: "A", idx: +r.dataset.s }; revealed = false; renderStrip(); renderNav(); drawNet(); drawHM(); window.scrollTo({ top: $("net").getBoundingClientRect().top + scrollY - 140, behavior: "smooth" }); };
