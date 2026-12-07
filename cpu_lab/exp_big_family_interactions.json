@@ -1,0 +1,1 @@
+{"0.3": {"cos": 0.41, "zero-shot acc": 0.219}, "1.0": {"cos": 0.446, "zero-shot acc": 0.222}, "3.0": {"cos": 0.48, "zero-shot acc": 0.149}, "ceiling with interactions (fit on all 100)": 0.858, "ceiling additive (fit on all 100)": 0.631}

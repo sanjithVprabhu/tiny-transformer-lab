@@ -1,0 +1,179 @@
+{
+ "H1": {
+  "0_untrained": {
+   "no-carry sums": {
+    "loss": 4.0419,
+    "force": 3.0283
+   },
+   "carry sums": {
+    "loss": 4.1118,
+    "force": 3.5369
+   },
+   "plain facts": {
+    "loss": 4.0519,
+    "force": 3.0768
+   },
+   "cos same flavour (carry A vs carry B)": 0.976,
+   "cos same flavour (no-carry A vs B)": 0.984,
+   "cos carry vs no-carry": 0.634,
+   "cos sums vs plain facts": 0.794
+  },
+  "1_pretrained": {
+   "no-carry sums": {
+    "loss": 4.5145,
+    "force": 6.2245
+   },
+   "carry sums": {
+    "loss": 4.1703,
+    "force": 6.4368
+   },
+   "plain facts": {
+    "loss": 0.8248,
+    "force": 0.3258
+   },
+   "cos same flavour (carry A vs carry B)": 0.889,
+   "cos same flavour (no-carry A vs B)": 0.877,
+   "cos carry vs no-carry": 0.558,
+   "cos sums vs plain facts": 0.017
+  },
+  "2_sft": {
+   "no-carry sums": {
+    "loss": 0.0207,
+    "force": 0.6777
+   },
+   "carry sums": {
+    "loss": 0.0242,
+    "force": 0.4843
+   },
+   "plain facts": {
+    "loss": 4.8875,
+    "force": 12.0611
+   },
+   "cos same flavour (carry A vs carry B)": 0.137,
+   "cos same flavour (no-carry A vs B)": 0.338,
+   "cos carry vs no-carry": 0.07,
+   "cos sums vs plain facts": -0.057
+  },
+  "3_rl": {
+   "no-carry sums": {
+    "loss": 0.004,
+    "force": 0.1359
+   },
+   "carry sums": {
+    "loss": 0.0045,
+    "force": 0.1664
+   },
+   "plain facts": {
+    "loss": 5.5188,
+    "force": 12.2199
+   },
+   "cos same flavour (carry A vs carry B)": 0.358,
+   "cos same flavour (no-carry A vs B)": 0.319,
+   "cos carry vs no-carry": -0.039,
+   "cos sums vs plain facts": -0.049
+  }
+ },
+ "H2": {
+  "0_untrained -> 1_pretrained": {
+   "distance": 19.25,
+   "relative to |weights|": 0.638,
+   "reasoning loss along straight line (t=0..1)": [
+    4.0895,
+    3.7962,
+    3.4248,
+    3.1113,
+    3.0,
+    3.1518,
+    3.3267,
+    3.552,
+    3.7775,
+    4.041,
+    4.3382
+   ]
+  },
+  "1_pretrained -> 2_sft": {
+   "distance": 6.12,
+   "relative to |weights|": 0.171,
+   "reasoning loss along straight line (t=0..1)": [
+    4.3382,
+    3.8957,
+    3.3569,
+    2.8054,
+    2.2544,
+    1.691,
+    1.1243,
+    0.6718,
+    0.3287,
+    0.0823,
+    0.0217
+   ]
+  },
+  "2_sft -> 3_rl": {
+   "distance": 0.65,
+   "relative to |weights|": 0.018,
+   "reasoning loss along straight line (t=0..1)": [
+    0.0217,
+    0.0185,
+    0.0158,
+    0.0134,
+    0.0113,
+    0.0095,
+    0.008,
+    0.0068,
+    0.0058,
+    0.0051,
+    0.0046
+   ]
+  }
+ },
+ "H3": {
+  "0_untrained": {
+   "layer0": {
+    "|Wq|^2": 33.53,
+    "|Wk|^2": 31.6,
+    "diff": 1.929
+   },
+   "layer1": {
+    "|Wq|^2": 31.53,
+    "|Wk|^2": 31.0,
+    "diff": 0.526
+   }
+  },
+  "1_pretrained": {
+   "layer0": {
+    "|Wq|^2": 37.49,
+    "|Wk|^2": 34.15,
+    "diff": 3.337
+   },
+   "layer1": {
+    "|Wq|^2": 38.59,
+    "|Wk|^2": 39.03,
+    "diff": -0.434
+   }
+  },
+  "2_sft": {
+   "layer0": {
+    "|Wq|^2": 38.16,
+    "|Wk|^2": 34.83,
+    "diff": 3.321
+   },
+   "layer1": {
+    "|Wq|^2": 40.53,
+    "|Wk|^2": 40.49,
+    "diff": 0.041
+   }
+  },
+  "3_rl": {
+   "layer0": {
+    "|Wq|^2": 38.19,
+    "|Wk|^2": 34.86,
+    "diff": 3.322
+   },
+   "layer1": {
+    "|Wq|^2": 40.61,
+    "|Wk|^2": 40.55,
+    "diff": 0.055
+   }
+  }
+ }
+}

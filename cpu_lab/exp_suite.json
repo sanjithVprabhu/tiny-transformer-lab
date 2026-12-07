@@ -1,0 +1,444 @@
+{
+ "baseline (AdamW 2e-3, cosine 600)": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 362.5,
+  "mean_steps_of_reached": 357.5,
+  "hits": [
+   300,
+   450,
+   300,
+   375,
+   325,
+   325,
+   375,
+   350,
+   375,
+   400
+  ]
+ },
+ "A2 hold LR (no decay)": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 350.0,
+  "mean_steps_of_reached": 335.0,
+  "hits": [
+   275,
+   400,
+   350,
+   350,
+   300,
+   300,
+   350,
+   325,
+   350,
+   350
+  ]
+ },
+ "A2 3x LR burst, steps 100-150": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 325.0,
+  "mean_steps_of_reached": 362.5,
+  "hits": [
+   275,
+   400,
+   275,
+   350,
+   300,
+   275,
+   550,
+   300,
+   525,
+   375
+  ]
+ },
+ "A2 peak LR 4e-3": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 250.0,
+  "mean_steps_of_reached": 265.0,
+  "hits": [
+   200,
+   325,
+   225,
+   250,
+   250,
+   250,
+   300,
+   300,
+   225,
+   325
+  ]
+ },
+ "A2 peak LR 8e-3": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 325.0,
+  "mean_steps_of_reached": 327.5,
+  "hits": [
+   325,
+   200,
+   325,
+   250,
+   250,
+   250,
+   500,
+   375,
+   350,
+   450
+  ]
+ },
+ "A3 attention only": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "A3 MLP only": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "A3 layer 1 only": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "A3 layer 2 only": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "A3 embeddings + output only": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "B1 AdamW 1e-3": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "B1 Muon 1e-3": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "B1 Muon 2e-3": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "B1 Muon 4e-3": {
+  "n": 10,
+  "reached": 6,
+  "median_steps": 587.5,
+  "mean_steps_of_reached": 495.8,
+  "hits": [
+   null,
+   null,
+   500,
+   400,
+   600,
+   null,
+   450,
+   null,
+   575,
+   450
+  ]
+ },
+ "B1 Muon 0.008": {
+  "n": 10,
+  "reached": 9,
+  "median_steps": 300.0,
+  "mean_steps_of_reached": 294.4,
+  "hits": [
+   275,
+   275,
+   325,
+   300,
+   300,
+   300,
+   375,
+   null,
+   225,
+   275
+  ]
+ },
+ "B1 Muon 0.016": {
+  "n": 10,
+  "reached": 5,
+  "median_steps": 5225.0,
+  "mean_steps_of_reached": 305.0,
+  "hits": [
+   null,
+   275,
+   225,
+   null,
+   375,
+   null,
+   null,
+   null,
+   200,
+   450
+  ]
+ },
+ "B1 Muon 0.032": {
+  "n": 10,
+  "reached": 4,
+  "median_steps": null,
+  "mean_steps_of_reached": 393.8,
+  "hits": [
+   300,
+   null,
+   500,
+   null,
+   550,
+   null,
+   225,
+   null,
+   null,
+   null
+  ]
+ },
+ "C1 teleport balance": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 325.0,
+  "mean_steps_of_reached": 317.5,
+  "hits": [
+   275,
+   375,
+   250,
+   325,
+   325,
+   300,
+   325,
+   300,
+   350,
+   350
+  ]
+ },
+ "C1 teleport steepest": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 212.5,
+  "mean_steps_of_reached": 210.0,
+  "hits": [
+   225,
+   225,
+   225,
+   200,
+   200,
+   175,
+   225,
+   200,
+   225,
+   200
+  ]
+ },
+ "D2 distill, 1000 problems": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 325.0,
+  "mean_steps_of_reached": 332.5,
+  "hits": [
+   300,
+   400,
+   300,
+   350,
+   325,
+   300,
+   350,
+   325,
+   325,
+   350
+  ]
+ },
+ "C1 teleport steepest + LR 4e-3": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 225.0,
+  "mean_steps_of_reached": 230.0,
+  "hits": [
+   225,
+   225,
+   225,
+   175,
+   225,
+   325,
+   300,
+   200,
+   200,
+   200
+  ]
+ },
+ "D2 one-hot, 100 problems": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "D2 distill, 100 problems": {
+  "n": 10,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "D1 random mix (25% reasoning)": {
+  "n": 6,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "D1 interaction mix": {
+  "n": 6,
+  "reached": 1,
+  "median_steps": null,
+  "mean_steps_of_reached": 400.0,
+  "hits": [
+   null,
+   null,
+   null,
+   400,
+   null,
+   null
+  ]
+ }
+}

@@ -1,0 +1,140 @@
+{
+ "LR-matched (no teleport)": {
+  "n": 10,
+  "reached": 10,
+  "median_steps": 225.0,
+  "mean_steps_of_reached": 227.5,
+  "hits": [
+   225,
+   225,
+   225,
+   200,
+   225,
+   225,
+   275,
+   225,
+   250,
+   200
+  ]
+ },
+ "random teleport": {
+  "n": 10,
+  "reached": 9,
+  "median_steps": 350.0,
+  "mean_steps_of_reached": 316.7,
+  "hits": [
+   250,
+   400,
+   250,
+   350,
+   350,
+   250,
+   375,
+   375,
+   250,
+   null
+  ]
+ },
+ "flattest teleport": {
+  "n": 10,
+  "reached": 8,
+  "median_steps": 525.0,
+  "mean_steps_of_reached": 500.0,
+  "hits": [
+   600,
+   475,
+   425,
+   null,
+   null,
+   425,
+   525,
+   525,
+   600,
+   425
+  ]
+ },
+ "SGD baseline 0.003": {
+  "n": 6,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "SGD teleport 0.003": {
+  "n": 6,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "SGD baseline 0.01": {
+  "n": 6,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "SGD teleport 0.01": {
+  "n": 6,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "SGD baseline 0.03": {
+  "n": 6,
+  "reached": 2,
+  "median_steps": null,
+  "mean_steps_of_reached": 500.0,
+  "hits": [
+   400,
+   null,
+   null,
+   null,
+   null,
+   600
+  ]
+ },
+ "SGD teleport 0.03": {
+  "n": 6,
+  "reached": 0,
+  "median_steps": null,
+  "mean_steps_of_reached": null,
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ }
+}

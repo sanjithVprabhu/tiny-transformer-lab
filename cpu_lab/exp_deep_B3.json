@@ -1,0 +1,1 @@
+{"beta1=0.95, lr=0.002": [null, 500, 600, 500, 475, 375, 525, null], "beta1=0.95, lr=0.004": [300, null, 300, 350, 325, 300, 400, 400], "beta1=0.98, lr=0.002": [null, null, null, null, null, null, null, null], "beta1=0.98, lr=0.004": [null, null, null, null, null, 400, 575, null]}

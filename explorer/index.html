@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Transformer Microscope</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab instrument for studying one small model, exact and dense
+   IDEA a microscope slide of a neural network: every neuron a dot, every weight a line, every number inspectable
+   PICTURE the live network graph for the selected token and step, with the clicked neuron's incoming connections drawn
+   COLOUR white and black, mint #b8f5d0 field for headline figures; positive values green, negative values magenta
+   TYPE Space Grotesk 700 for titles and figures + Inter for text and numbers
+   LAYOUT title row with figures; controls; graph (wide) beside the equation panel; stacks to one column under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0d0c);--ink:light-dark(#0d0f0e,#eef2f0);--mut:light-dark(#5c6460,#9aa49f);--line:light-dark(#e3e7e5,#26302b);--panel:light-dark(#f5f7f6,#131816);--mint:light-dark(#b8f5d0,#123d29);--mintink:light-dark(#0b3d26,#b8f5d0);--pos:light-dark(#0c8a5c,#4fd69c);--neg:light-dark(#cf2e6a,#ff6fa3);--sel:light-dark(#0d0f0e,#ffffff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+button,select,input{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll,pre{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:end}
+.top h1{font-size:clamp(28px,3.6vw,44px)}
+.top p{margin:10px 0 0;color:var(--mut);max-width:62ch}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--mint);color:var(--mintink)}
+.figs div{padding:14px 16px;border-left:1px solid color-mix(in srgb,var(--mintink) 20%,transparent)}
+.figs div:first-child{border-left:0}
+.figs b{display:block;font:700 clamp(26px,3vw,38px)/1 "Space Grotesk",sans-serif}
+.figs span{font-size:13px}
+@media(max-width:820px){.top{grid-template-columns:1fr}}
+</style>
+<header class="band top">
+  <div>
+    <h1>Tiny transformer microscope</h1>
+    <p>A real 2-layer transformer, trained here from scratch to add two-digit numbers by reasoning: pretraining, then supervised fine-tuning, then RL with GRPO. Click any neuron to see its exact equation with the real numbers, forward or backward.</p>
+  </div>
+  <div class="figs" id="figs">
+    <div><b>2.5%</b><span>answering directly after pretraining</span></div>
+    <div><b>93.5%</b><span>after SFT taught it to reason</span></div>
+    <div><b>99.5%</b><span>after RL rewarded right answers</span></div>
+  </div>
+</header>
+
+<style>
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;padding-top:0;padding-bottom:12px}
+.ctl{display:flex;flex-direction:column;gap:4px}
+.ctl label,.ctl .lab{font-size:13px;color:var(--mut)}
+.ctl input[type=number]{width:5.2em;height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:0 12px;height:40px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.chip:focus-visible,.vbtn:focus-visible{outline:2px solid var(--pos);outline-offset:2px}
+.prob{display:flex;align-items:center;gap:6px}
+.status{font-size:14px;padding:8px 12px;border-radius:6px;background:var(--panel);align-self:stretch;display:flex;align-items:center;gap:8px;flex:1 1 280px}
+.ok{color:var(--pos);font-weight:600}.bad{color:var(--neg);font-weight:600}
+</style>
+<section class="band controls" aria-label="Controls">
+  <div class="ctl"><span class="lab">Problem</span>
+    <div class="prob"><input id="inA" type="number" min="10" max="99" value="47" aria-label="First number"><b>+</b><input id="inB" type="number" min="10" max="99" value="38" aria-label="Second number"></div></div>
+  <div class="ctl"><span class="lab">Model stage</span><div class="seg" id="segStage"></div></div>
+  <div class="ctl"><span class="lab">Sequence</span><div class="seg" id="segSeq">
+    <button data-v="correct">Correct working</button><button data-v="model">Model's own answer</button></div></div>
+  <div class="ctl"><span class="lab">Direction</span><div class="seg" id="segDir">
+    <button data-v="fwd">Forward values</button><button data-v="bwd">Backward gradients</button></div></div>
+  <div class="ctl"><span class="lab">Loss counts</span><div class="seg" id="segLoss">
+    <button data-v="answer">Answer only (SFT)</button><button data-v="all">Every token</button></div></div>
+  <div class="ctl"><span class="lab">Practice</span><div class="seg" id="segQuiz">
+    <button data-v="off">Show results</button><button data-v="on">Work it out</button></div></div>
+  <div class="status" id="status">Loading the trained weights…</div>
+</section>
+
+<style>
+.strip{display:flex;gap:4px;overflow-x:auto;padding:2px 0 10px}
+.chip{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 6px;cursor:pointer;text-align:center;min-width:38px}
+.chip .i{font-size:11px;color:var(--mut)}
+.chip .t{font:600 15px/1.3 Inter,sans-serif;white-space:pre}
+.chip .g{font-size:11px;color:var(--mut);white-space:pre}
+.chip .bar{height:3px;background:var(--line);margin-top:3px;border-radius:2px;overflow:hidden}
+.chip .bar i{display:block;height:100%;background:var(--pos)}
+.chip[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.chip.p{background:var(--panel)}
+.nav{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:6px 0 0}
+.nav .grp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.nav .gl{font-size:13px;color:var(--mut);margin-right:2px}
+.vbtn{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 11px;cursor:pointer;font-size:13px;white-space:nowrap}
+.vbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<section class="band" style="padding-top:0;padding-bottom:6px" aria-label="Tokens and steps">
+  <div class="strip" id="strip" role="group" aria-label="Token positions"></div>
+  <div class="nav" id="nav"></div>
+</section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;padding-top:10px}
+.graph{border:1px solid var(--line);border-radius:10px;background:var(--bg);position:relative}
+.graph .gh{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px 0;font-size:14px}
+.graph .gh b{font-family:"Space Grotesk",sans-serif}
+.fig{position:relative;height:560px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);padding:0 14px 10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.eq{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px 16px;align-self:start}
+.eq h3{font-size:20px}
+.eq .words{color:var(--mut);margin:6px 0 10px}
+.eq .f{font:500 15px/1.5 Inter,sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:8px 0;overflow-x:auto;white-space:nowrap}
+.eq .lines div{margin:3px 0;white-space:normal;overflow-wrap:anywhere}
+.eq{min-width:0}
+.eq table{border-collapse:collapse;width:100%;font-size:13px}
+.eq th{text-align:left;color:var(--mut);font-weight:500;padding:3px 6px;border-bottom:1px solid var(--line)}
+.eq td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.eq td.r,.eq th.r{text-align:right}
+.res{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font:700 22px/1.2 "Space Grotesk",sans-serif}
+.res button,.quiz button{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:6px;padding:0 12px;height:36px;cursor:pointer;font:500 14px Inter,sans-serif}
+.quiz{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.quiz input{width:9em;height:36px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+.eq details{margin-top:8px}
+.eq summary{cursor:pointer;color:var(--mut);font-size:13px}
+@media(max-width:900px){.main{grid-template-columns:1fr}.fig{height:480px}}
+</style>
+<section class="band main" style="padding-top:8px">
+  <div class="graph">
+    <div class="gh"><b id="gTitle">Network</b><span id="gSub" class="num"></span></div>
+    <div class="fig"><svg id="net" role="img" aria-label="Neurons of the selected step, with the selected neuron's connections"></svg></div>
+    <div class="legend"><span><i style="background:var(--pos)"></i>positive</span><span><i style="background:var(--neg)"></i>negative</span><span>Brightness = size relative to its column. Lines = what feeds the selected neuron (thicker = bigger contribution).</span></div>
+  </div>
+  <aside class="eq" id="eq" aria-live="polite"></aside>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h2{font-size:22px;margin-bottom:4px}
+.card .sub{color:var(--mut);font-size:14px;margin:0 0 10px}
+.hm{position:relative;height:360px}
+.hm>svg{position:absolute;inset:0;width:100%;height:100%}
+.ch{position:relative;height:200px}
+.ch>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Inter,sans-serif}
+.tk{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.tk span{border:1px solid var(--line);border-radius:5px;padding:1px 6px;white-space:pre;font-size:14px}
+.tk span.m{background:var(--mint);color:var(--mintink);border-color:transparent}
+table.plain{border-collapse:collapse;font-size:14px;width:100%}
+table.plain td,table.plain th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.plain td.r,table.plain th.r{text-align:right}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+</style>
+<section class="band two" style="padding-top:8px">
+  <div class="card">
+    <h2>Attention map</h2>
+    <p class="sub" id="hmSub">Each row is a position looking back at earlier positions. Click a cell to inspect it.</p>
+    <div class="seg" id="segHM" style="margin-bottom:8px"></div>
+    <div class="hm"><svg id="hm" role="img" aria-label="Attention weights heatmap"></svg></div>
+  </div>
+  <div class="card">
+    <h2>Tokenizer</h2>
+    <p class="sub">Digits are always single tokens; byte-pair merges, learned from the training text, only join the other characters.</p>
+    <div id="tok"></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:8px">
+  <div class="card">
+    <h2>How it was trained</h2>
+    <p class="sub" id="trainSub"></p>
+    <div class="two">
+      <div><b>Pretraining and SFT loss</b><div class="ch"><svg id="chLoss" role="img" aria-label="Loss curves"></svg></div></div>
+      <div><b>RL reward (share of sampled answers correct)</b><div class="ch"><svg id="chRL" role="img" aria-label="RL reward curve"></svg></div></div>
+    </div>
+    <div class="two" style="margin-top:12px">
+      <div class="scroll"><table class="plain" id="evalTbl"></table></div>
+      <div id="sideNote" style="font-size:14px"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.refs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.refs ol{padding-left:1.3em;margin:6px 0}
+.refs li{margin:5px 0}
+.refs code{font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+@media(max-width:900px){.refs{grid-template-columns:1fr}}
+</style>
+<section class="band refs" style="padding-top:8px">
+  <div class="card">
+    <h2>Forward pass, every equation</h2>
+    <p class="sub">Rows are tokens, a weight W has shape (out, in) and is applied as y = W x. Sizes: d = 32, 2 heads of 16, SwiGLU hidden 64, vocabulary 31, 2 layers.</p>
+    <ol>
+      <li><code>X₀[t] = E[token_t]</code> pick the token's row of the embedding table</li>
+      <li><code>n₁ = x ÷ √(mean(x²) + ε) ⊙ g₁</code> RMSNorm, ε = 10⁻⁶</li>
+      <li><code>Q = Wq n₁, K = Wk n₁, V = Wv n₁</code></li>
+      <li><code>RoPE: (x₂ᵢ, x₂ᵢ₊₁) → (x₂ᵢ cos θ − x₂ᵢ₊₁ sin θ, x₂ᵢ sin θ + x₂ᵢ₊₁ cos θ), θ = t · 10000^(−2i/16)</code> on Q and K, per head</li>
+      <li><code>S[t,s] = Qr[t]·Kr[s] ÷ √16</code>, −∞ for s &gt; t (causal mask)</li>
+      <li><code>A[t,·] = softmax(S[t,·])</code>, <code>O[t] = Σₛ A[t,s] V[s]</code> per head, heads joined</li>
+      <li><code>X_mid = X + Wo O</code> attention deposit</li>
+      <li><code>n₂ = RMSNorm(X_mid) ⊙ g₂</code></li>
+      <li><code>hid = SiLU(Wg n₂) ⊙ (Wu n₂)</code>, <code>SiLU(z) = z·σ(z)</code></li>
+      <li><code>X_out = X_mid + Wd hid</code> FFN deposit; repeat for layer 2</li>
+      <li><code>n_f = RMSNorm(X_L) ⊙ g_f</code>, <code>z = Wout n_f</code>, <code>p = softmax(z)</code></li>
+      <li><code>L = −(1/N) Σ_t mask_t · ln p_t[target_t]</code></li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Backward pass, every equation</h2>
+    <p class="sub">Three rules do all of it: a weight's gradient is (its output's gradient) × (its input); an input's gradient is Σ (output gradient × weight); anything used twice adds its gradients.</p>
+    <ol>
+      <li><code>dz = (p − onehot(target)) · mask ÷ N</code></li>
+      <li><code>dWout[w,i] += dz[w]·n_f[i]</code>, <code>dn_f[i] = Σ_w dz[w] Wout[w,i]</code></li>
+      <li>RMSNorm back: <code>dx_i = g_i dy_i ÷ r − x_i · Σⱼ(g_j dy_j x_j) ÷ (d r³)</code></li>
+      <li>FFN: <code>dhid = Wdᵀ dX</code>, <code>dup = dhid ⊙ SiLU(gate)</code>, <code>dgate = dhid ⊙ up ⊙ σ(1 + gate(1 − σ))</code></li>
+      <li><code>dn₂ = Wgᵀ dgate + Wuᵀ dup</code>; <code>dX_mid = dX_out + RMSNorm-back(dn₂)</code> (residual: straight path + FFN path)</li>
+      <li><code>dO = Woᵀ dX_mid</code>; per head <code>dA[t,s] = dO[t]·V[s]</code>, <code>dV[s] += A[t,s] dO[t]</code></li>
+      <li>softmax back: <code>dS[t,s] = A[t,s](dA[t,s] − Σₛ' A[t,s'] dA[t,s'])</code></li>
+      <li><code>dQr[t] = Σₛ dS[t,s] Kr[s] ÷ 4</code>, <code>dKr[s] = Σₜ dS[t,s] Qr[t] ÷ 4</code></li>
+      <li>RoPE back: rotate the gradient pair by −θ</li>
+      <li><code>dn₁ = Wqᵀ dQ + Wkᵀ dK + Wvᵀ dV</code>; <code>dX_in = dX_mid + RMSNorm-back(dn₁)</code></li>
+      <li><code>dE[token_t] += dX₀[t]</code></li>
+    </ol>
+  </div>
+</section>
+
+<footer class="band" style="padding-top:0;color:var(--mut);font-size:13px" id="foot">Everything here is computed live in your browser from the trained weights, by the same forward and backward code that was checked against the NumPy reference (max difference about 10⁻¹⁴).</footer>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = v => !isFinite(v) ? (v < 0 ? "−∞" : "∞") : v === 0 ? "0" : Math.abs(v) < 1e-4 ? v.toExponential(2).replace("-", "−") : v.toFixed(4).replace("-", "−");
+const show = tok => tok === " " ? "␣" : tok.replace(/ /g, "␣");
+let DATA, TK, CFG, D, H, V, dh, T = 0;
+const PC = {};
+const S = { stage: 3, a: 47, b: 38, seq: "correct", loss: "answer", dir: "fwd", quiz: false, view: "out", t: null, head: 0, sel: null, hmL: 1, hmH: 0 };
+let R = null;
+
+const reasoning = (a, b) => { const ua = a % 10, ub = b % 10, ta = Math.floor(a / 10), tb = Math.floor(b / 10), us = ua + ub, c = Math.floor(us / 10); return `${ua}+${ub}=${us} carry ${c} ${ta}+${tb}+${c}=${ta + tb + c} so ${a + b}`; };
+const parseAns = s => { const i = s.lastIndexOf(" so "); if (i < 0) return null; const t = s.slice(i + 4).trim(); return /^\d+$/.test(t) ? +t : null; };
+const P = () => PC[S.stage] || (PC[S.stage] = Engine.loadParams(DATA.stages[S.stage].params, DATA.shapes));
+const Wv = (name, r, c) => { const w = P()[name]; return w.data[r * w.cols + c]; };
+
+const VIEWS = [{ id: "embed", g: "Input", label: "Embedding" }];
+for (let l = 0; l < 2; l++) for (const [k, lab] of [["norm1", "Norm"], ["qkv", "Q K V"], ["rope", "RoPE"], ["attn", "Attention"], ["wo", "W_O + residual"], ["norm2", "Norm"], ["swiglu", "SwiGLU"], ["down", "Down + residual"]]) VIEWS.push({ id: `${l}:${k}`, g: `Layer ${l + 1}`, label: lab });
+VIEWS.push({ id: "out", g: "Output", label: "Logits + softmax" });
+
+// ------------------------------------------------------------ compute one run
+function compute() {
+  const p = P(), pr = TK.encode(`${S.a}+${S.b}=`, true, false);
+  const own = Engine.greedy(p, CFG, pr, 26);
+  const ownText = TK.decode(own.slice(pr.length)), ans = parseAns(ownText);
+  const full = S.seq === "correct" ? pr.concat(TK.encode(reasoning(S.a, S.b), false, true)) : (own[own.length - 1] === Engine.EOS ? own : own);
+  const ids = full.slice(0, -1), targets = full.slice(1);
+  const mask = ids.map((_, t) => S.loss === "all" ? 1 : (t >= pr.length - 1 ? 1 : 0));
+  const c = Engine.forward(p, CFG, ids), bk = Engine.backward(p, CFG, c, targets, mask);
+  T = ids.length;
+  const so = ids.indexOf(TK.id.get(" so "));
+  if (S.t == null || S.t >= T) S.t = so >= 0 ? so : T - 1;
+  R = { pr, ids, targets, mask, c, bk, ownText, ans, correct: ans === S.a + S.b, N: mask.reduce((x, y) => x + y, 0) };
+}
+
+// ------------------------------------------------------------ columns of each view, for position t
+function cols(view) {
+  const { c, bk } = R, t = S.t, b = bk.b;
+  const dnames = [...Array(D)].map((_, i) => `${i}`), hnames = [...Array(H)].map((_, i) => `${i}`), vnames = TK.vocab;
+  const mk = (key, label, names, f, g, extra = {}) => ({ key, label, names, f, g, ...extra });
+  if (view === "embed") {
+    const oh = new Float64Array(V); oh[R.ids[t]] = 1;
+    return [mk("tok", `Vocabulary (${V}), one-hot`, vnames, oh, null), mk("X0", `X₀ embedding (${D})`, dnames, c.X0[t], b.dX0[t])];
+  }
+  if (view === "out") {
+    const dp = new Float64Array(V); if (R.mask[t]) dp[R.targets[t]] = -1 / (R.N * c.p[t][R.targets[t]]);
+    return [mk("XL", `X after layer 2 (${D})`, dnames, c.XL[t], b.dXL[t]), mk("nf", `Final RMSNorm (${D})`, dnames, c.nf[t], b.dnf[t]),
+            mk("z", `Logits (${V})`, vnames, c.logits[t], b.dlogits[t]), mk("p", `Probabilities (${V})`, vnames, c.p[t], dp)];
+  }
+  const [ls, step] = view.split(":"), l = +ls, lc = c.layers[l], la = b.layers[l];
+  const cat = (arr, at) => { const o = new Float64Array(D); for (let h = 0; h < 2; h++) o.set(arr[h][at], h * dh); return o; };
+  switch (step) {
+    case "norm1": return [mk("Xin", `X into layer ${l + 1} (${D})`, dnames, lc.Xin[t], la.dXin[t]), mk("n1", `RMSNorm n₁ (${D})`, dnames, lc.n1[t], la.dn1[t])];
+    case "qkv": return [mk("n1", `n₁ (${D})`, dnames, lc.n1[t], la.dn1[t]), mk("Q", `Q (${D})`, dnames, lc.Q[t], la.dQ[t]), mk("K", `K (${D})`, dnames, lc.K[t], la.dK[t]), mk("V", `V (${D})`, dnames, lc.V[t], la.dV[t])];
+    case "rope": return [mk("Q", `Q (${D})`, dnames, lc.Q[t], la.dQ[t]), mk("Qr", `Q rotated (${D})`, dnames, cat(lc.qr, t), cat(la.dqr, t)), mk("K", `K (${D})`, dnames, lc.K[t], la.dK[t]), mk("Kr", `K rotated (${D})`, dnames, cat(lc.kr, t), cat(la.dkr, t))];
+    case "attn": {
+      const h = S.head, pn = R.ids.map((id, s) => `${s} ${show(TK.vocab[id])}`), msk = [...Array(T)].map((_, s) => s > t);
+      return [mk("S", `Scores to each position (${T})`, pn, lc.S[h][t], la.dS[h][t], { masked: msk }), mk("A", `Attention weights (${T})`, pn, lc.A[h][t], la.dA[h][t], { masked: msk }),
+              mk("O", `Head ${h + 1} output (${dh})`, [...Array(dh)].map((_, j) => `${h * dh + j}`), lc.O[t].slice(h * dh, (h + 1) * dh), la.dO[t].slice(h * dh, (h + 1) * dh))];
+    }
+    case "wo": return [mk("O", `O, heads joined (${D})`, dnames, lc.O[t], la.dO[t]), mk("attn", `Wo O (${D})`, dnames, lc.attn[t], la.dXmid[t]), mk("Xin", `X into layer (${D})`, dnames, lc.Xin[t], la.dXin[t]), mk("Xmid", `X_mid = X + Wo O (${D})`, dnames, lc.Xmid[t], la.dXmid[t])];
+    case "norm2": return [mk("Xmid", `X_mid (${D})`, dnames, lc.Xmid[t], la.dXmid[t]), mk("n2", `RMSNorm n₂ (${D})`, dnames, lc.n2[t], la.dn2[t])];
+    case "swiglu": return [mk("n2", `n₂ (${D})`, dnames, lc.n2[t], la.dn2[t]), mk("gate", `gate = Wg n₂ (${H})`, hnames, lc.gate[t], la.dgate[t]), mk("up", `up = Wu n₂ (${H})`, hnames, lc.up[t], la.dup[t]), mk("hid", `hid = SiLU(gate)·up (${H})`, hnames, lc.hid[t], la.dhid[t])];
+    case "down": return [mk("hid", `hid (${H})`, hnames, lc.hid[t], la.dhid[t]), mk("ffn", `Wd hid (${D})`, dnames, lc.ffn[t], la.dXout[t]), mk("Xmid", `X_mid (${D})`, dnames, lc.Xmid[t], la.dXmid[t]), mk("Xout", `X_out = X_mid + Wd hid (${D})`, dnames, lc.Xout[t], la.dXout[t])];
+  }
+}
+
+// ------------------------------------------------------------ explanations
+function mvTerms(inKey, inVec, W, row, nm, names) {      // y[row] = sum_i in[i] W[row,i]
+  return [...inVec].map((x, i) => ({ lab: `${nm}[${names[i]}] × ${W}[${row},${i}]`, a: x, b: Wv(W, row, i), v: x * Wv(W, row, i), src: { key: inKey, idx: i } }));
+}
+function mvTTerms(outKey, g, W, col, gn) {                 // dx[col] = sum_r g[r] W[r,col]
+  return [...g].map((x, r) => ({ lab: `${gn}[${r}] × ${W}[${r},${col}]`, a: x, b: Wv(W, r, col), v: x * Wv(W, r, col), src: { key: outKey, idx: r } }));
+}
+function wgradTerms(W, row, gOut, inVec, gname, inname) {  // weight gradient row: dW[row,i] = gOut * in[i]
+  const w = P()[W], tot = R.bk.G[W];
+  return [...inVec].map((x, i) => ({ lab: `d${W}[${row},${i}] = ${gname} × ${inname}[${i}]`, a: gOut, b: x, v: gOut * x, tot: tot[row * w.cols + i] }));
+}
+function normFwd(inKey, x, r, gname, j, nm) {
+  const ss = [...x].reduce((s, v) => s + v * v, 0), g = P()[gname].data[j];
+  return { words: "RMSNorm divides the whole vector by its typical size (RMS), then multiplies by a learned gain g.",
+    formula: `${nm}[${j}] = x[${j}] ÷ rms × g[${j}],  rms = √(Σx² ÷ ${D} + ε)`,
+    lines: [`Σx² = ${fmt(ss)},  ÷ ${D} = ${fmt(ss / D)},  rms = ${fmt(r)}`, `x[${j}] = ${fmt(x[j])},  g[${j}] = ${fmt(g)}`, `${fmt(x[j])} ÷ ${fmt(r)} × ${fmt(g)}`],
+    terms: [...x].map((v, i) => ({ lab: `x[${i}]²`, a: v, b: v, v: v * v, src: { key: inKey, idx: i } })), termsTitle: "Squares that make up Σx²",
+    edges: [...x].map((v, i) => ({ key: inKey, idx: i, v: i === j ? v : v * 0.15 })) };
+}
+function normBwd(outKey, x, dy, r, gname, i, straight, inName) {
+  const g = P()[gname].data, Sx = [...x].reduce((s, v, k) => s + g[k] * dy[k] * v, 0);
+  const p1 = g[i] * dy[i] / r, p2 = -x[i] * Sx / (D * r ** 3);
+  const terms = [{ lab: `g[${i}] × dy[${i}] ÷ r`, a: g[i] * dy[i], b: 1 / r, v: p1, src: { key: outKey, idx: i } }, { lab: `−x[${i}] × Σ(g·dy·x) ÷ (${D} r³)`, a: -x[i], b: Sx / (D * r ** 3), v: p2 }];
+  if (straight) terms.unshift({ lab: "straight residual path", a: straight[i], b: 1, v: straight[i] });
+  return { words: `How the loss changes when ${inName}[${i}] moves. It reaches the loss through the RMSNorm (both its own slot and the shared rms)` + (straight ? ", plus the residual path that skips the sublayer." : "."),
+    formula: `d${inName}[${i}] = ${straight ? "straight + " : ""}g·dy ÷ r − x · Σ(g·dy·x) ÷ (d r³)`,
+    lines: [`r = ${fmt(r)},  Σ(g·dy·x) = ${fmt(Sx)}`], terms, edges: [...dy].map((v, k) => ({ key: outKey, idx: k, v: k === i ? v : v * 0.15 })) };
+}
+
+function explain(view, key, j) {
+  const { c, bk } = R, b = bk.b, t = S.t, fwd = S.dir === "fwd";
+  const col = cols(view).find(x => x.key === key); if (!col) return null;
+  const val = fwd ? col.f[j] : (col.g ? col.g[j] : NaN);
+  let e = { words: "", formula: "", lines: [], terms: [], edges: [] };
+  const from = txt => ({ words: txt, formula: "", lines: [], terms: [], edges: [] });
+  const tokName = id => show(TK.vocab[id]);
+  if (view === "embed") {
+    if (key === "tok") e = from(`One-hot input: 1 for the token at this position (${tokName(R.ids[t])}), 0 for every other word.`);
+    else if (fwd) e = { words: "An embedding is a lookup: this slot is just a number stored in the token's row of the table E.", formula: `X₀[${j}] = E[${tokName(R.ids[t])}, ${j}]`, lines: [], terms: [], edges: [{ key: "tok", idx: R.ids[t], v: val }] };
+    else { e = from(`The total gradient arriving at the very bottom of the model. It is added into row "${tokName(R.ids[t])}" of the embedding table: dE[token, ${j}] += dX₀[${j}].`); e.lines = [`Summed over every position holding this token: dE = ${fmt(bk.G.E[R.ids[t] * D + j])}`]; }
+  } else if (view === "out") {
+    const tg = R.targets[t];
+    if (key === "XL") e = fwd ? from("The running vector after both layers: every deposit added up.") : normBwd("nf", c.XL[t], b.dnf[t], c.rf[t], "gf", j, null, "X_L");
+    else if (key === "nf") e = fwd ? normFwd("XL", c.XL[t], c.rf[t], "gf", j, "n_f") : { words: "Each logit used this slot, so its gradient collects from all of them.", formula: `dn_f[${j}] = Σ_w dz[w] × Wout[w,${j}]`, lines: [], terms: mvTTerms("z", b.dlogits[t], "Wout", j, "dz"), edges: [] };
+    else if (key === "z") {
+      if (fwd) { e = { words: `The score for "${show(TK.vocab[j])}": a dot product of the final vector with that word's row of the output matrix.`, formula: `z[${show(TK.vocab[j])}] = Σᵢ n_f[i] × Wout[${j},i]`, lines: [], terms: mvTerms("nf", c.nf[t], "Wout", j, "n_f", [...Array(D)].map((_, i) => i)) }; }
+      else e = { words: "Softmax and cross-entropy together give the cleanest gradient: probability minus the one-hot target, scaled by the mask.", formula: `dz = (p − [w = target]) × mask ÷ N`,
+        lines: [`p = ${fmt(c.p[t][j])},  target = ${tokName(tg)}${j === tg ? " (this one)" : ""},  mask = ${R.mask[t]},  N = ${R.N}`], terms: wgradTerms("Wout", j, b.dlogits[t][j], c.nf[t], "dz", "n_f"), termsTitle: "Gradient of this row of Wout", edges: [] };
+    } else {
+      const z = c.logits[t], m = Math.max(...z), ex = z.map(v => Math.exp(v - m)), sm = ex.reduce((x, y) => x + y, 0);
+      if (fwd) e = { words: `Softmax turns the ${V} scores into probabilities that add to 1.` + (j === tg ? ` This is the correct next token, so the loss here is −ln p = ${fmt(-Math.log(c.p[t][j]))}${R.mask[t] ? "" : " (not counted: outside the masked region)"}.` : ""),
+        formula: `p[${show(TK.vocab[j])}] = e^(z − max) ÷ Σ e^(z − max)`, lines: [`e^(${fmt(z[j])} − ${fmt(m)}) = ${fmt(ex[j])},  Σ = ${fmt(sm)}`],
+        terms: ex.map((v, w) => ({ lab: `e^(z[${show(TK.vocab[w])}] − max)`, a: z[w], b: m, v, src: { key: "z", idx: w } })), termsTitle: "Every exponential in the sum", edges: [{ key: "z", idx: j, v: 1 }] };
+      else e = from(j === tg && R.mask[t] ? `Loss = −(1/N) ln p[target], so dL/dp = −1 ÷ (N p) = −1 ÷ (${R.N} × ${fmt(c.p[t][j])}). In practice the model goes straight to the logit gradient p − onehot.` : "Only the target's probability appears in the loss, so every other probability has zero direct gradient.");
+    }
+  } else {
+    const [ls, step] = view.split(":"), l = +ls, lc = c.layers[l], la = b.layers[l], L = `${l}.`;
+    const dn = [...Array(D)].map((_, i) => i), hn = [...Array(H)].map((_, i) => i);
+    const fromPrev = what => from(`${what} Its value was computed in the previous step; open that step to see how.`);
+    const fromNext = what => from(`${what} Its gradient was computed in the next step (the one that uses it); open that step to see how.`);
+    if (step === "norm1") {
+      if (key === "Xin") e = fwd ? fromPrev(l === 0 ? "The embedding X₀." : "The output of layer 1.") : normBwd("n1", lc.Xin[t], la.dn1[t], lc.r1[t], L + "g1", j, la.dXmid[t], "X_in");
+      else e = fwd ? normFwd("Xin", lc.Xin[t], lc.r1[t], L + "g1", j, "n₁") : fromNext("n₁ feeds Q, K and V.");
+    } else if (step === "qkv") {
+      if (key === "n1") e = fwd ? fromPrev("The normalized copy n₁.") : { words: "n₁ feeds Q, K and V, so its gradient adds up all three paths (rule 3).", formula: `dn₁[${j}] = Σ dQ·Wq[·,${j}] + Σ dK·Wk[·,${j}] + Σ dV·Wv[·,${j}]`, lines: [], terms: [...mvTTerms("Q", la.dQ[t], L + "Wq", j, "dQ"), ...mvTTerms("K", la.dK[t], L + "Wk", j, "dK"), ...mvTTerms("V", la.dV[t], L + "Wv", j, "dV")] };
+      else if (fwd) e = { words: `One ${key === "Q" ? "query" : key === "K" ? "key" : "value"} neuron: a dot product of n₁ with one row of W${key.toLowerCase()} (a Module 1 classifier).`, formula: `${key}[${j}] = Σᵢ n₁[i] × W${key.toLowerCase()}[${j},i]`, lines: [], terms: mvTerms("n1", lc.n1[t], L + "W" + key.toLowerCase(), j, "n₁", dn) };
+      else if (key === "V") {
+        const h = Math.floor(j / dh), terms = [];
+        for (let u = t; u < T; u++) terms.push({ lab: `A[${u}→${t}] × dO[${u}][${j}]`, a: lc.A[h][u][t], b: la.dO[u][j], v: lc.A[h][u][t] * la.dO[u][j] });
+        e = { words: `Every later position that attended to this one pulled some of this value, so the gradient collects from each of them, weighted by how much it attended (head ${h + 1}).`, formula: `dV[${t}][${j}] = Σ_u A[u→${t}] × dO[u][${j}]`, lines: [`Weight gradient for this row of Wv: dWv[${j},i] += dV[${j}] × n₁[i]`], terms };
+      } else e = { words: `This gradient came back through RoPE (next step). Here it becomes the gradient of row ${j} of W${key.toLowerCase()}: output gradient × input, at every slot.`, formula: `dW${key.toLowerCase()}[${j},i] += d${key}[${j}] × n₁[i]`, lines: [], terms: wgradTerms(L + "W" + key.toLowerCase(), j, val, lc.n1[t], `d${key}[${j}]`, "n₁"), termsTitle: "This position's share, and the total over all positions" };
+    } else if (step === "rope") {
+      const h = Math.floor(j / dh), m = j % dh, pi = Math.floor(m / 2), sp = Engine.speeds(dh, CFG.rope_base)[pi], ang = t * sp, cs = Math.cos(ang), sn = Math.sin(ang);
+      const base = (key === "Q" || key === "Qr") ? "Q" : "K", rot = base + "r", rv = base === "Q" ? lc.Q[t] : lc.K[t];
+      const i0 = h * dh + 2 * pi, i1 = i0 + 1;
+      if (key === rot && fwd) e = { words: `RoPE turns slot pair (${i0}, ${i1}) by angle θ = position × speed. This pair spins at ${fmt(sp)} radians per position (pair ${pi} of head ${h + 1}).`,
+        formula: m % 2 === 0 ? `${rot}[${j}] = ${base}[${i0}] cos θ − ${base}[${i1}] sin θ` : `${rot}[${j}] = ${base}[${i0}] sin θ + ${base}[${i1}] cos θ`, lines: [`θ = ${t} × ${fmt(sp)} = ${fmt(ang)},  cos θ = ${fmt(cs)},  sin θ = ${fmt(sn)}`],
+        terms: m % 2 === 0 ? [{ lab: `${base}[${i0}] × cos θ`, a: rv[i0], b: cs, v: rv[i0] * cs, src: { key: base, idx: i0 } }, { lab: `−${base}[${i1}] × sin θ`, a: -rv[i1], b: sn, v: -rv[i1] * sn, src: { key: base, idx: i1 } }]
+                           : [{ lab: `${base}[${i0}] × sin θ`, a: rv[i0], b: sn, v: rv[i0] * sn, src: { key: base, idx: i0 } }, { lab: `${base}[${i1}] × cos θ`, a: rv[i1], b: cs, v: rv[i1] * cs, src: { key: base, idx: i1 } }] };
+      else if (key === base && fwd) e = fromPrev(`${base} before rotation.`);
+      else if (key === base) {
+        const dr = base === "Q" ? la.dqr[h][t] : la.dkr[h][t], d0 = dr[2 * pi], d1 = dr[2 * pi + 1];
+        e = { words: "The backward of a rotation is the opposite rotation: turn the gradient pair back by −θ.", formula: m % 2 === 0 ? `d${base}[${j}] = d${rot}[${i0}] cos θ + d${rot}[${i1}] sin θ` : `d${base}[${j}] = −d${rot}[${i0}] sin θ + d${rot}[${i1}] cos θ`,
+          lines: [`θ = ${fmt(ang)}`], terms: m % 2 === 0 ? [{ lab: `d${rot}[${i0}] × cos θ`, a: d0, b: cs, v: d0 * cs, src: { key: rot, idx: i0 } }, { lab: `d${rot}[${i1}] × sin θ`, a: d1, b: sn, v: d1 * sn, src: { key: rot, idx: i1 } }]
+                                                    : [{ lab: `−d${rot}[${i0}] × sin θ`, a: -d0, b: sn, v: -d0 * sn, src: { key: rot, idx: i0 } }, { lab: `d${rot}[${i1}] × cos θ`, a: d1, b: cs, v: d1 * cs, src: { key: rot, idx: i1 } }] };
+      } else {
+        const terms = [];
+        if (base === "Q") for (let s = 0; s <= t; s++) { const d = la.dS[h][t][s] / Math.sqrt(dh); terms.push({ lab: `dS[${t},${s}] ÷ 4 × Kr[${s}][${j}]`, a: d, b: lc.kr[h][s][m], v: d * lc.kr[h][s][m] }); }
+        else for (let u = t; u < T; u++) { const d = la.dS[h][u][t] / Math.sqrt(dh); terms.push({ lab: `dS[${u},${t}] ÷ 4 × Qr[${u}][${j}]`, a: d, b: lc.qr[h][u][m], v: d * lc.qr[h][u][m] }); }
+        e = { words: base === "Q" ? "The rotated query was dotted with every earlier rotated key, so its gradient collects one term per key." : "This rotated key was dotted with the query of this and every later position, so its gradient collects one term per query.",
+          formula: base === "Q" ? `dQr[${t}] = Σₛ dS[${t},s] ÷ √16 × Kr[s]` : `dKr[${t}] = Σᵤ dS[u,${t}] ÷ √16 × Qr[u]`, lines: [], terms };
+      }
+    } else if (step === "attn") {
+      const h = S.head, s = j;
+      if (key === "S") {
+        if (s > t) e = from(`Position ${s} is in the future of position ${t}. The causal mask sets this score to −∞, so after softmax its weight is exactly 0.`);
+        else if (fwd) e = { words: `How well this position's rotated query matches position ${s}'s rotated key (head ${h + 1}), scaled by √16 = 4.`, formula: `S[${t},${s}] = Qr[${t}] · Kr[${s}] ÷ 4`, lines: [`Dot product = ${fmt(lc.S[h][t][s] * Math.sqrt(dh))}, ÷ 4 = ${fmt(lc.S[h][t][s])}`],
+          terms: [...Array(dh)].map((_, m) => ({ lab: `Qr[${t}][${m}] × Kr[${s}][${m}]`, a: lc.qr[h][t][m], b: lc.kr[h][s][m], v: lc.qr[h][t][m] * lc.kr[h][s][m] })) };
+        else { const A = lc.A[h][t], dA = la.dA[h][t], sAdA = A.reduce((x, a, k) => x + a * dA[k], 0);
+          e = { words: "Softmax backward: a score's gradient is its weight × (how helpful that weight is − the weighted average helpfulness).", formula: `dS[${t},${s}] = A × (dA − Σ A·dA)`, lines: [`A = ${fmt(A[s])},  dA = ${fmt(dA[s])},  Σ A·dA = ${fmt(sAdA)}`, `${fmt(A[s])} × (${fmt(dA[s])} − ${fmt(sAdA)})`], terms: [], edges: [{ key: "A", idx: s, v: dA[s] }] }; }
+      } else if (key === "A") {
+        if (s > t) e = from("Future position: weight is exactly 0.");
+        else if (fwd) { const row = lc.S[h][t], m = Math.max(...row.slice(0, t + 1)), ex = [...row.slice(0, t + 1)].map(v => Math.exp(v - m)), sm = ex.reduce((x, y) => x + y, 0);
+          e = { words: `How much of position ${s}'s value this position takes in (head ${h + 1}). Softmax over the scores of positions 0 to ${t}.`, formula: `A[${t},${s}] = e^(S − max) ÷ Σ e^(S − max)`, lines: [`e^(${fmt(row[s])} − ${fmt(m)}) = ${fmt(ex[s])},  Σ = ${fmt(sm)}`],
+            terms: ex.map((v, k) => ({ lab: `e^(S[${t},${k}] − max)`, a: row[k], b: m, v, src: { key: "S", idx: k } })), termsTitle: "Every exponential in the sum" }; }
+        else e = { words: "If this weight went up, the output would take in more of position s's value; the gradient is how much the loss wants that.", formula: `dA[${t},${s}] = dO[${t}] · V[${s}]  (head ${h + 1})`, lines: [],
+          terms: [...Array(dh)].map((_, m) => ({ lab: `dO[${t}][${h * dh + m}] × V[${s}][${h * dh + m}]`, a: la.dO[t][h * dh + m], b: lc.V[s][h * dh + m], v: la.dO[t][h * dh + m] * lc.V[s][h * dh + m], src: { key: "O", idx: m } })) };
+      } else {
+        const jj = h * dh + j;
+        if (fwd) { const terms = []; for (let u = 0; u <= t; u++) terms.push({ lab: `A[${t},${u}] × V[${u}][${jj}]`, a: lc.A[h][t][u], b: lc.V[u][jj], v: lc.A[h][t][u] * lc.V[u][jj], src: { key: "A", idx: u } });
+          e = { words: "A weighted blend of the values of every position up to this one, weighted by attention.", formula: `O[${t}][${jj}] = Σᵤ A[${t},u] × V[u][${jj}]`, lines: [], terms }; }
+        else e = { words: "O feeds every slot of Wo O, so its gradient collects from all of them.", formula: `dO[${jj}] = Σₖ dX_mid[k] × Wo[k,${jj}]`, lines: [], terms: mvTTerms("Xmid", la.dXmid[t], L + "Wo", jj, "dX_mid").map(x => ({ ...x, src: undefined })) };
+      }
+    } else if (step === "wo") {
+      if (key === "O") e = fwd ? fromPrev("Both heads' outputs joined into one vector.") : { words: "Each slot of Wo O used this slot, so its gradient collects from all of them.", formula: `dO[${j}] = Σₖ d(Wo O)[k] × Wo[k,${j}]`, lines: [], terms: mvTTerms("attn", la.dXmid[t], L + "Wo", j, "d(WoO)") };
+      else if (key === "attn") e = fwd ? { words: "Mixes the two heads' outputs back into the model's width: the attention deposit.", formula: `(Wo O)[${j}] = Σᵢ O[i] × Wo[${j},i]`, lines: [], terms: mvTerms("O", lc.O[t], L + "Wo", j, "O", dn) }
+                                      : { words: "The deposit is added straight into X_mid (slope 1), so its gradient equals dX_mid. Below: the resulting gradient of this row of Wo.", formula: `dWo[${j},i] += dX_mid[${j}] × O[i]`, lines: [`d(Wo O)[${j}] = dX_mid[${j}] = ${fmt(val)}`], terms: wgradTerms(L + "Wo", j, val, lc.O[t], "dX_mid", "O"), termsTitle: "This position's share, and the total over all positions" };
+      else if (key === "Xin") e = fwd ? fromPrev("The running vector entering this layer.") : from(`Total gradient into this layer = straight residual path (${fmt(la.dXmid[t][j])}) + the path through RMSNorm and attention (${fmt(val - la.dXmid[t][j])}). See the Norm step for the breakdown.`);
+      else e = fwd ? { words: "The residual connection: keep the running vector and add the attention deposit on top.", formula: `X_mid[${j}] = X[${j}] + (Wo O)[${j}]`, lines: [], terms: [{ lab: `X[${j}]`, a: lc.Xin[t][j], b: 1, v: lc.Xin[t][j], src: { key: "Xin", idx: j } }, { lab: `(Wo O)[${j}]`, a: lc.attn[t][j], b: 1, v: lc.attn[t][j], src: { key: "attn", idx: j } }] }
+                   : from(`dX_mid = straight path from X_out (${fmt(la.dXout[t][j])}) + the path through RMSNorm and the FFN (${fmt(val - la.dXout[t][j])}). See the second Norm step for the breakdown.`);
+    } else if (step === "norm2") {
+      if (key === "Xmid") e = fwd ? fromPrev("The running vector after the attention deposit.") : normBwd("n2", lc.Xmid[t], la.dn2[t], lc.r2[t], L + "g2", j, la.dXout[t], "X_mid");
+      else e = fwd ? normFwd("Xmid", lc.Xmid[t], lc.r2[t], L + "g2", j, "n₂") : fromNext("n₂ feeds the gate and up matrices.");
+    } else if (step === "swiglu") {
+      if (key === "n2") e = fwd ? fromPrev("The normalized copy n₂.") : { words: "n₂ feeds both the gate and the up matrix, so its gradient adds both paths.", formula: `dn₂[${j}] = Σₖ dgate[k] Wg[k,${j}] + Σₖ dup[k] Wu[k,${j}]`, lines: [], terms: [...mvTTerms("gate", la.dgate[t], L + "Wg", j, "dgate"), ...mvTTerms("up", la.dup[t], L + "Wu", j, "dup")] };
+      else if (key === "gate" || key === "up") {
+        const W = key === "gate" ? "Wg" : "Wu";
+        if (fwd) e = { words: key === "gate" ? "The gate: one learned view of n₂ that decides how much of this hidden unit passes." : "The content: a second learned view of n₂, the value that may pass.", formula: `${key}[${j}] = Σᵢ n₂[i] × ${W}[${j},i]`, lines: [], terms: mvTerms("n2", lc.n2[t], L + W, j, "n₂", dn) };
+        else { const g = lc.gate[t][j], sg = lc.sig[t][j], dhid = la.dhid[t][j];
+          e = key === "gate" ? { words: "SiLU's slope is σ(g)(1 + g(1 − σ(g))): smooth, never exactly flat, so the gradient always gets through.", formula: `dgate = dhid × up × σ(g)(1 + g(1 − σ(g)))`, lines: [`dhid = ${fmt(dhid)},  up = ${fmt(lc.up[t][j])},  g = ${fmt(g)},  σ(g) = ${fmt(sg)}`, `SiLU slope = ${fmt(sg * (1 + g * (1 - sg)))}`], terms: wgradTerms(L + "Wg", j, val, lc.n2[t], "dgate", "n₂"), termsTitle: "Resulting gradient of this row of Wg", edges: [{ key: "hid", idx: j, v: dhid }] }
+                              : { words: "hid = SiLU(gate) × up, so the up value's gradient is dhid times SiLU(gate).", formula: `dup = dhid × SiLU(gate)`, lines: [`dhid = ${fmt(dhid)},  SiLU(gate) = ${fmt(lc.silu[t][j])}`], terms: wgradTerms(L + "Wu", j, val, lc.n2[t], "dup", "n₂"), termsTitle: "Resulting gradient of this row of Wu", edges: [{ key: "hid", idx: j, v: dhid }] }; }
+      } else {
+        if (fwd) { const g = lc.gate[t][j], sg = lc.sig[t][j];
+          e = { words: "SwiGLU: the gate is smoothed by SiLU, then multiplied slot-by-slot with the content (up).", formula: `hid[${j}] = gate × σ(gate) × up`, lines: [`gate = ${fmt(g)},  σ(gate) = ${fmt(sg)},  SiLU = ${fmt(g * sg)},  up = ${fmt(lc.up[t][j])}`, `${fmt(g * sg)} × ${fmt(lc.up[t][j])}`],
+            terms: [{ lab: "SiLU(gate)", a: g, b: sg, v: g * sg, src: { key: "gate", idx: j } }, { lab: "up", a: lc.up[t][j], b: 1, v: lc.up[t][j], src: { key: "up", idx: j } }], termsTitle: "The two factors (multiplied, not added)" }; }
+        else e = { words: "Each slot of Wd hid used this hidden unit, so its gradient collects from all of them.", formula: `dhid[${j}] = Σₖ dX_out[k] × Wd[k,${j}]`, lines: [], terms: mvTTerms("hid", la.dXout[t], L + "Wd", j, "dX_out").map(x => ({ ...x, src: undefined })) };
+      }
+    } else if (step === "down") {
+      if (key === "hid") e = fwd ? fromPrev("The gated hidden units.") : { words: "Each slot of Wd hid used this hidden unit, so its gradient collects from all of them.", formula: `dhid[${j}] = Σₖ dX_out[k] × Wd[k,${j}]`, lines: [], terms: mvTTerms("ffn", la.dXout[t], L + "Wd", j, "dX_out") };
+      else if (key === "ffn") e = fwd ? { words: "Shrinks the hidden units back to the model's width: the FFN deposit.", formula: `(Wd hid)[${j}] = Σₖ hid[k] × Wd[${j},k]`, lines: [], terms: mvTerms("hid", lc.hid[t], L + "Wd", j, "hid", hn) }
+                                     : { words: "Added straight into X_out (slope 1), so its gradient equals dX_out. Below: the resulting gradient of this row of Wd.", formula: `dWd[${j},k] += dX_out[${j}] × hid[k]`, lines: [], terms: wgradTerms(L + "Wd", j, val, lc.hid[t], "dX_out", "hid"), termsTitle: "This position's share, and the total over all positions" };
+      else if (key === "Xmid") e = fwd ? fromPrev("The running vector after the attention deposit.") : from("See the second Norm step for how this gradient is built.");
+      else e = fwd ? { words: "The residual connection: keep the running vector and add the FFN deposit on top.", formula: `X_out[${j}] = X_mid[${j}] + (Wd hid)[${j}]`, lines: [], terms: [{ lab: `X_mid[${j}]`, a: lc.Xmid[t][j], b: 1, v: lc.Xmid[t][j], src: { key: "Xmid", idx: j } }, { lab: `(Wd hid)[${j}]`, a: lc.ffn[t][j], b: 1, v: lc.ffn[t][j], src: { key: "ffn", idx: j } }] }
+                   : from(l === 1 ? "Gradient arriving from the final RMSNorm (see the Output step)." : "Gradient arriving from layer 2 (see layer 2's first Norm step).");
+    }
+  }
+  e.lines = e.lines || []; e.terms = e.terms || []; e.edges = e.edges || [];
+  if (!e.edges.length) e.edges = e.terms.filter(x => x.src).map(x => ({ key: x.src.key, idx: x.src.idx, v: x.v }));
+  e.title = `${col.label.replace(/ \(\d+\)$/, "").replace(/,.*$/, "")} [${col.names[j]}]`;
+  e.value = val; e.dirWord = fwd ? "value" : "gradient dL/d·";
+  return e;
+}
+
+// ------------------------------------------------------------ drawing the network
+function color(v, mx) { const k = mx > 0 ? Math.min(1, Math.abs(v) / mx) : 0; return `color-mix(in srgb, var(${v >= 0 ? "--pos" : "--neg"}) ${Math.round(12 + 88 * k)}%, var(--bg))`; }
+function drawNet() {
+  const svg = $("net"), W = svg.clientWidth, Hh = svg.clientHeight; if (!W) return;
+  const cs = cols(S.view), fwd = S.dir === "fwd";
+  if (!S.sel || !cs.find(x => x.key === S.sel.key) || S.sel.idx >= cs.find(x => x.key === S.sel.key).names.length) S.sel = defaultSel(cs);
+  const narrow = W < 520, mL = narrow ? 10 : 18, mR = narrow ? 10 : 18, top = 46, bot = 16;
+  const xs = cs.map((_, i) => mL + (W - mL - mR) * (cs.length === 1 ? 0.5 : (i + 0.5) / cs.length));
+  const pos = {};
+  let out = "";
+  cs.forEach((col, ci) => {
+    const n = col.names.length, step = (Hh - top - bot) / n, r = Math.max(2.2, Math.min(7, step * 0.38));
+    const vals = fwd ? col.f : col.g, mx = vals ? Math.max(...[...vals].filter(isFinite).map(Math.abs), 1e-12) : 1;
+    pos[col.key] = { x: xs[ci], y: i => top + step * (i + 0.5), r };
+    const lab = narrow ? col.label.replace(/ \(.*$/, "") : col.label;
+    out += `<text x="${xs[ci]}" y="18" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${esc(lab.length > 34 ? lab.slice(0, 33) + "…" : lab)}</text>`;
+    out += `<text x="${xs[ci]}" y="34" text-anchor="middle" font-size="11" fill="var(--mut)">${vals ? "max |" + (fwd ? "v" : "g") + "| " + fmt(mx) : "no gradient"}</text>`;
+    col._mx = mx; col._vals = vals;
+  });
+  const e = explain(S.view, S.sel.key, S.sel.idx);
+  if (e) {
+    const tgt = pos[S.sel.key], emx = Math.max(...e.edges.map(x => Math.abs(x.v)), 1e-12);
+    for (const ed of e.edges) { const p = pos[ed.key]; if (!p || ed.key === S.sel.key && ed.idx === S.sel.idx) continue;
+      const k = Math.abs(ed.v) / emx; if (k < 0.01) continue;
+      out += `<line x1="${p.x}" y1="${p.y(ed.idx)}" x2="${tgt.x}" y2="${tgt.y(S.sel.idx)}" stroke="var(${ed.v >= 0 ? "--pos" : "--neg"})" stroke-width="${(0.6 + 3.4 * k).toFixed(2)}" stroke-opacity="${(0.25 + 0.75 * k).toFixed(2)}"/>`; }
+  }
+  cs.forEach(col => {
+    const p = pos[col.key];
+    col.names.forEach((nm, i) => {
+      const v = col._vals ? col._vals[i] : NaN, masked = col.masked && col.masked[i], isSel = S.sel.key === col.key && S.sel.idx === i;
+      const fill = masked || !col._vals ? "var(--panel)" : color(v, col._mx);
+      out += `<circle cx="${p.x}" cy="${p.y(i)}" r="${isSel ? p.r + 2.5 : p.r}" fill="${fill}" stroke="${isSel ? "var(--sel)" : masked ? "var(--line)" : "color-mix(in srgb, var(--ink) 25%, transparent)"}" stroke-width="${isSel ? 2.2 : 0.6}" data-k="${col.key}" data-i="${i}" style="cursor:pointer"><title>${esc(col.label)} [${esc(nm)}] = ${masked ? "masked" : fmt(v)}</title></circle>`;
+    });
+    if (col.names.length <= 40 && (col.key === "z" || col.key === "p" || col.key === "tok" || col.key === "S" || col.key === "A")) col.names.forEach((nm, i) => {
+      out += `<text x="${p.x + p.r + 5}" y="${p.y(i) + 4}" font-size="11" fill="var(--mut)" style="pointer-events:none">${esc(show(nm))}</text>`; });
+  });
+  svg.innerHTML = out;
+  $("gTitle").textContent = (VIEWS.find(v => v.id === S.view) || {}).g + " · " + (VIEWS.find(v => v.id === S.view) || {}).label + (S.view.endsWith(":attn") ? ` (head ${S.head + 1})` : "");
+  $("gSub").textContent = `position ${S.t}, token "${show(TK.vocab[R.ids[S.t]])}" → predicts "${show(TK.vocab[R.targets[S.t]])}" · ${fwd ? "forward values" : "gradients of the loss"}`;
+  renderEq(e);
+}
+function defaultSel(cs) {
+  if (S.view === "out") return { key: "p", idx: R.targets[S.t] };
+  if (S.view.endsWith(":attn")) { const A = cs[1].f; let b = 0; for (let s = 0; s <= S.t; s++) if (A[s] > A[b]) b = s; return { key: "A", idx: b }; }
+  const last = cs[cs.length - 1], v = S.dir === "fwd" ? last.f : (last.g || last.f); let b = 0;
+  for (let i = 0; i < v.length; i++) if (Math.abs(v[i]) > Math.abs(v[b])) b = i;
+  return { key: last.key, idx: b };
+}
+let revealed = false;
+function renderEq(e) {
+  const box = $("eq");
+  if (!e) { box.innerHTML = "<p>Click a neuron.</p>"; return; }
+  const rows = e.terms.slice().sort((x, y) => Math.abs(y.v) - Math.abs(x.v));
+  const sum = e.terms.reduce((s, x) => s + x.v, 0), hasTot = rows.some(x => x.tot !== undefined);
+  const tr = x => `<tr><td>${esc(x.lab)}</td><td class="r num">${fmt(x.a)}</td><td class="r num">${fmt(x.b)}</td><td class="r num"><b>${fmt(x.v)}</b></td>${hasTot ? `<td class="r num">${fmt(x.tot)}</td>` : ""}</tr>`;
+  const head = `<tr><th>Term</th><th class="r">a</th><th class="r">b</th><th class="r">a × b</th>${hasTot ? '<th class="r">all positions</th>' : ""}</tr>`;
+  const showSum = rows.length > 1 && !hasTot && e.termsTitle === undefined;
+  const hideRes = S.quiz && !revealed && !Number.isNaN(e.value);
+  box.innerHTML = `<h3>${esc(e.title)}</h3><p class="words">${esc(e.words)}</p>` +
+    (e.formula ? `<div class="f">${esc(e.formula)}</div>` : "") +
+    `<div class="lines">${e.lines.map(l => `<div class="num">${esc(l)}</div>`).join("")}</div>` +
+    (rows.length ? `<details ${rows.length <= 16 ? "open" : ""}><summary>${esc(e.termsTitle || `All ${rows.length} terms, largest first`)}${showSum && !hideRes ? ` · they add up to ${fmt(sum)}` : ""}</summary><div class="scroll"><table>${head}${rows.map(tr).join("")}</table></div></details>` : "") +
+    (hideRes ? `<div class="quiz"><label for="qIn">Your answer</label><input id="qIn" inputmode="decimal" autocomplete="off"><button id="qChk">Check</button><button id="qRev">Reveal</button><span id="qMsg"></span></div>`
+             : Number.isNaN(e.value) ? "" : `<div class="res"><span>${esc(e.dirWord)} =</span><span class="num">${fmt(e.value)}</span></div>`);
+  if (hideRes) {
+    $("qChk").onclick = () => { const v = parseFloat(($("qIn").value || "").replace("−", "-")); const m = $("qMsg");
+      if (!isFinite(v)) { m.textContent = "Enter a number first"; m.className = "bad"; return; }
+      const ok = Math.abs(v - e.value) <= 0.005 * Math.max(1, Math.abs(e.value)); m.textContent = ok ? "Correct" : "Not yet, check the terms"; m.className = ok ? "ok" : "bad"; };
+    $("qRev").onclick = () => { revealed = true; renderEq(e); };
+  }
+}
+
+// ------------------------------------------------------------ token strip, nav, heatmap, tokenizer, charts
+function renderStrip() {
+  $("strip").innerHTML = R.ids.map((id, t) => {
+    const pt = R.c.p[t][R.targets[t]];
+    return `<button class="chip ${t < R.pr.length - 1 ? "p" : ""}" data-t="${t}" aria-pressed="${t === S.t}"><div class="i">${t}</div><div class="t">${esc(show(TK.vocab[id]))}</div><div class="g">→${esc(show(TK.vocab[R.targets[t]]))}</div><div class="bar" title="p(next) = ${fmt(pt)}"><i style="width:${(100 * pt).toFixed(1)}%;${R.mask[t] ? "" : "opacity:.35"}"></i></div></button>`;
+  }).join("");
+}
+function renderNav() {
+  const groups = [...new Set(VIEWS.map(v => v.g))];
+  $("nav").innerHTML = groups.map(g => `<div class="grp"><span class="gl">${esc(g)}</span>${VIEWS.filter(v => v.g === g).map(v => `<button class="vbtn" data-v="${v.id}" aria-pressed="${v.id === S.view}">${esc(v.label)}</button>`).join("")}</div>`).join("") +
+    (S.view.endsWith(":attn") ? `<div class="grp"><span class="gl">Head</span><button class="vbtn" data-h="0" aria-pressed="${S.head === 0}">1</button><button class="vbtn" data-h="1" aria-pressed="${S.head === 1}">2</button></div>` : "");
+}
+function renderStatus() {
+  const st = DATA.stages[S.stage].name;
+  $("status").innerHTML = `<span><b>${esc(st)}</b> answers <span class="num">${S.a}+${S.b}=</span> with “${esc(R.ownText || "(nothing)")}”</span> <span class="${R.correct ? "ok" : "bad"}">${R.correct ? "correct" : R.ans === null ? "no answer" : "wrong"}</span><span class="num" style="color:var(--mut)">loss on this sequence ${fmt(R.bk.loss)}</span>`;
+}
+function drawHM() {
+  const svg = $("hm"), W = svg.clientWidth, Hh = svg.clientHeight; if (!W) return;
+  const A = R.c.layers[S.hmL].A[S.hmH], lab = narrow => R.ids.map(id => show(TK.vocab[id]));
+  const m = W < 520 ? 30 : 44, cell = Math.min((W - m - 6) / T, (Hh - m - 6) / T), names = lab();
+  let o = "";
+  for (let t = 0; t < T; t++) for (let s = 0; s < T; s++) {
+    const v = s <= t ? A[t][s] : 0, sel = t === S.t;
+    o += `<rect x="${m + s * cell}" y="${m + t * cell}" width="${cell - 1}" height="${cell - 1}" fill="${s > t ? "var(--panel)" : `color-mix(in srgb, var(--pos) ${Math.round(100 * v)}%, var(--bg))`}" ${sel ? 'stroke="var(--sel)" stroke-width="0.6"' : ""} data-t="${t}" data-s="${s}" style="cursor:${s <= t ? "pointer" : "default"}"><title>position ${t} (${esc(names[t])}) looks at ${s} (${esc(names[s])}): ${s <= t ? fmt(v) : "masked"}</title></rect>`;
+  }
+  if (cell >= 9) names.forEach((n, i) => { o += `<text x="${m - 3}" y="${m + i * cell + cell * 0.7}" text-anchor="end" font-size="${Math.min(11, cell - 1)}" fill="var(--mut)">${esc(n)}</text>`;
+    o += `<text transform="translate(${m + i * cell + cell * 0.7},${m - 3}) rotate(-90)" font-size="${Math.min(11, cell - 1)}" fill="var(--mut)">${esc(n)}</text>`; });
+  svg.innerHTML = o;
+  $("segHM").innerHTML = [0, 1].flatMap(l => [0, 1].map(h => `<button data-l="${l}" data-h="${h}" aria-pressed="${S.hmL === l && S.hmH === h}">Layer ${l + 1} · head ${h + 1}</button>`)).join("");
+}
+function renderTok() {
+  const text = `${S.a}+${S.b}=` + (S.seq === "correct" ? reasoning(S.a, S.b) : R.ownText);
+  const ch = TK.chunks(text);
+  const pieces = ch.map(c => TK.encodeChunk(c));
+  $("tok").innerHTML = `<div style="font-size:14px;color:var(--mut)">Text</div><div class="tk"><span>${esc(text)}</span></div>` +
+    `<div style="font-size:14px;color:var(--mut)">Chunks (digits split off)</div><div class="tk">${ch.map(c => `<span>${esc(show(c))}</span>`).join("")}</div>` +
+    `<div style="font-size:14px;color:var(--mut)">Tokens after merges (shaded = a merged token)</div><div class="tk">${pieces.flatMap(p => p.pieces).map(t => `<span class="${t.length > 1 ? "m" : ""}">${esc(show(t))} <small style="color:var(--mut)">${TK.id.get(t)}</small></span>`).join("")}</div>` +
+    `<details><summary style="cursor:pointer;color:var(--mut);font-size:14px">The ${DATA.tokenizer.merges.length} learned merges, in order</summary><ol style="font-size:14px">${DATA.tokenizer.merges.map(([a, b]) => `<li><span class="num">“${esc(show(a))}” + “${esc(show(b))}” → “${esc(show(a + b))}”</span></li>`).join("")}</ol></details>`;
+}
+function lineChart(svg, series, opts) {
+  const W = svg.clientWidth, Hh = svg.clientHeight; if (!W) return;
+  const m = { l: 44, r: 12, t: 10, b: 24 }, all = series.flatMap(s => s.pts);
+  const xmax = Math.max(...all.map(p => p[0])), ymin = opts.ymin ?? Math.min(...all.map(p => p[1])), ymax = opts.ymax ?? Math.max(...all.map(p => p[1]));
+  const X = x => m.l + (W - m.l - m.r) * x / xmax, Y = y => Hh - m.b - (Hh - m.t - m.b) * (y - ymin) / (ymax - ymin || 1);
+  let o = "";
+  for (let k = 0; k <= 4; k++) { const y = ymin + (ymax - ymin) * k / 4; o += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${Y(y) + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${opts.pct ? Math.round(y * 100) + "%" : y.toFixed(1)}</text>`; }
+  o += `<text x="${W - m.r}" y="${Hh - 6}" text-anchor="end" font-size="11" fill="var(--mut)">${esc(opts.xlab)}</text>`;
+  for (const s of series) o += `<polyline fill="none" stroke="${s.c}" stroke-width="${s.w || 1.8}" stroke-opacity="${s.o || 1}" points="${s.pts.map(p => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}"/>` + (s.name ? `<text x="${X(s.pts[s.pts.length - 1][0]) - 4}" y="${Y(s.pts[s.pts.length - 1][1]) - 8}" text-anchor="end" font-size="12" fill="${s.c}" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${esc(s.name)}</text>` : "");
+  svg.innerHTML = o;
+}
+function drawCharts() {
+  const L = DATA.log, pre = L.pretrain.map(r => [r.step, r.loss]), sft = L.sft.map(r => [r.step + pre[pre.length - 1][0], r.loss]);
+  lineChart($("chLoss"), [{ pts: pre, c: "var(--ink)", name: "pretraining" }, { pts: sft, c: "var(--pos)", name: "SFT" }], { xlab: "training step", ymin: 0 });
+  const rw = L.rl.map(r => [r.step, r.reward]), sm = rw.map((p, i) => [p[0], rw.slice(Math.max(0, i - 19), i + 1).reduce((a, b) => a + b[1], 0) / Math.min(i + 1, 20)]);
+  lineChart($("chRL"), [{ pts: rw, c: "var(--pos)", w: 1, o: 0.35 }, { pts: sm, c: "var(--pos)", w: 2.4, name: "20-step average" }], { xlab: "RL step", ymin: 0, ymax: 1, pct: true });
+}
+function renderTraining() {
+  const ev = DATA.log.eval, f = x => (100 * x).toFixed(1) + "%";
+  const pre = ev.find(e => e.stage === "pretrained"), sft = ev.find(e => e.stage === "sft"), rl = ev.find(e => e.stage === "rl");
+  $("trainSub").textContent = `Pretraining: ${DATA.recipe.pretrain}. SFT: ${DATA.recipe.sft}. RL: ${DATA.recipe.rl}.`;
+  $("evalTbl").innerHTML = `<tr><th>Stage</th><th>How it answers</th><th class="r">Correct on 400 unseen problems</th></tr>
+    <tr><td>Pretrained</td><td>directly, right after “=”</td><td class="r num">${f(pre.direct_acc)}</td></tr>
+    <tr><td>After SFT</td><td>writes the carrying steps</td><td class="r num">${f(sft.reason_acc)}</td></tr>
+    ${ev.filter(e => e.stage.startsWith("rl_step")).map(e => `<tr><td>RL step ${e.stage.split("_").pop()}</td><td>reasoning (first 200 problems)</td><td class="r num">${f(e.reason_acc)}</td></tr>`).join("")}
+    <tr><td><b>After RL</b></td><td>reasoning</td><td class="r num"><b>${f(rl.reason_acc)}</b></td></tr>`;
+  const side = Object.entries(DATA.side).map(([k, v]) => { const s = v.evals.find(e => e.stage === "sft"), r = v.evals.find(e => e.stage === "rl"), zs = v.zero_signal.reduce((a, b) => a + b, 0) / v.zero_signal.length;
+    return `<li><b>${esc(k)}</b>: SFT reached ${f(s.reason_acc)}, RL only ${f(r.reason_acc)}; on average ${f(zs)} of problem groups had every sample wrong or every sample right, so they gave no learning signal.</li>`; }).join("");
+  $("sideNote").innerHTML = `<b>Two side experiments with a shorter SFT</b><ul style="margin:6px 0;padding-left:1.2em">${side}</ul>RL can only sharpen what the model can already sometimes do: when nearly every sampled answer is wrong, the group advantages are all zero. The jump between 300 and 400 SFT steps is where the model learned to copy the tens digits into the right place.`;
+}
+
+// ------------------------------------------------------------ wiring
+function seg(id, cur, cb) {
+  const el = $(id); el.querySelectorAll("button").forEach(bn => bn.setAttribute("aria-pressed", bn.dataset.v === cur));
+  el.onclick = ev => { const bn = ev.target.closest("button"); if (bn) cb(bn.dataset.v); };
+}
+function refreshControls() {
+  $("segStage").innerHTML = DATA.stages.map((s, i) => `<button data-v="${i}">${esc(s.name)}</button>`).join("");
+  seg("segStage", String(S.stage), v => { S.stage = +v; full(); });
+  seg("segSeq", S.seq, v => { S.seq = v; S.t = null; full(); });
+  seg("segDir", S.dir, v => { S.dir = v; S.sel = null; revealed = false; refreshControls(); drawNet(); });
+  seg("segLoss", S.loss, v => { S.loss = v; full(); });
+  seg("segQuiz", S.quiz ? "on" : "off", v => { S.quiz = v === "on"; revealed = false; refreshControls(); drawNet(); });
+}
+function full() { compute(); refreshControls(); renderStrip(); renderNav(); renderStatus(); drawNet(); drawHM(); renderTok(); }
+function boot() {
+  TK = Engine.makeTokenizer(DATA.tokenizer.base, DATA.tokenizer.merges);
+  CFG = DATA.cfg; D = CFG.D; H = CFG.H; dh = D / CFG.n_heads; V = TK.vocab.length;
+  full(); renderTraining(); drawCharts();
+  $("strip").onclick = ev => { const c = ev.target.closest(".chip"); if (!c) return; S.t = +c.dataset.t; S.sel = null; revealed = false; renderStrip(); drawNet(); drawHM(); };
+  $("nav").onclick = ev => { const bn = ev.target.closest("button"); if (!bn) return; if (bn.dataset.h) S.head = +bn.dataset.h; else S.view = bn.dataset.v; S.sel = null; revealed = false; renderNav(); drawNet(); };
+  $("net").onclick = ev => { const n = ev.target.closest("circle"); if (!n) return; S.sel = { key: n.dataset.k, idx: +n.dataset.i }; revealed = false; drawNet(); };
+  $("hm").onclick = ev => { const r = ev.target.closest("rect"); if (!r || +r.dataset.s > +r.dataset.t) return; S.t = +r.dataset.t; S.view = `${S.hmL}:attn`; S.head = S.hmH; S.sel = { key: "A", idx: +r.dataset.s }; revealed = false; renderStrip(); renderNav(); drawNet(); drawHM(); window.scrollTo({ top: $("net").getBoundingClientRect().top + scrollY - 140, behavior: "smooth" }); };
+  $("segHM").onclick = ev => { const bn = ev.target.closest("button"); if (!bn) return; S.hmL = +bn.dataset.l; S.hmH = +bn.dataset.h; drawHM(); };
+  const setNum = (id, k) => $(id).addEventListener("change", () => { const v = Math.round(+$(id).value); if (v >= 10 && v <= 99) { S[k] = v; S.t = null; full(); } else $(id).value = S[k]; });
+  setNum("inA", "a"); setNum("inB", "b");
+  const ro = new ResizeObserver(() => { drawNet(); drawHM(); drawCharts(); }); ro.observe(document.body);
+}
+(async () => {
+  try {
+    const res = await fetch("data.json"); const reader = res.body.getReader(); const chunks = []; let n = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); n += value.length; $("status").textContent = `Loading the trained weights… ${Math.round(n / 1024)} KB`; }
+    const buf = new Uint8Array(n); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+    DATA = JSON.parse(new TextDecoder().decode(buf));
+    boot();
+  } catch (err) { $("status").textContent = "Couldn't load the weights: " + err.message; }
+})();
+}
+</script>
+</body>
+</html>
