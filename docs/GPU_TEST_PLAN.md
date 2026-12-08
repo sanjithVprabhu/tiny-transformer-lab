@@ -105,6 +105,18 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Metric | steps until 99% test; magnitude spread and share of near-zero magnitudes (polar's weak point) |
 | Kill criterion | a parametrisation is worth keeping if it is faster than cart on most seeds |
 
+### G7: conditions that complex numbers supply (`complex_math.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Do the extra mathematical conditions of complex numbers, used as constraints on the weights, speed up learning? |
+| Arms | C (complex baseline); C-conj (readout = conjugate of the input embedding: the output side is the mirror of the input side); C-same (same tying without the conjugate, control); R and R-tied (real controls); R-four (real embedding stored as half its Fourier spectrum, the other half its conjugate mirror); R-four-L1 (plus pressure towards few frequencies); C-phaseW (weights of fixed size, only angles learned) |
+| Task | a + b mod 59 and mod 97, 40% of pairs for training; full-batch AdamW, weight decay 1.0 |
+| Penalty | each arm with and without the output-size penalty (0.1), the strongest baseline so far |
+| Seeds | 5 |
+| Metric | steps to 99% test accuracy; real parameter count |
+| Kill criterion | a condition is worth keeping if it beats its own control (C-conj vs C-same, R-four-L1 vs R) on most seeds, with the penalty on |
+
 ## 3. Running it
 
 - **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one test per session (G2, then G4 with G6, G5, G3, G1). Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 12-18 T4-hours, so three or four sessions.

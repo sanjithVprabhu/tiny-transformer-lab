@@ -1,0 +1,11 @@
+{
+ "arm": "R-four-L1",
+ "pen": 0.0,
+ "seed": 2,
+ "hit": 1100,
+ "final_test_acc": 0.9990426301956177,
+ "steps_run": 1100,
+ "real_params": 27776,
+ "sec": 4.1,
+ "top5_freq_share": 0.878667950630188
+}

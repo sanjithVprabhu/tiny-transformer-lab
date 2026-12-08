@@ -1,0 +1,10 @@
+{
+ "arm": "C-phaseW",
+ "pen": 0.0,
+ "seed": 0,
+ "hit": 3600,
+ "final_test_acc": 0.9942556023597717,
+ "steps_run": 3600,
+ "real_params": 24030,
+ "sec": 27.6
+}

@@ -1,0 +1,10 @@
+{
+ "arm": "C-conj",
+ "pen": 0.0,
+ "seed": 2,
+ "hit": 800,
+ "final_test_acc": 0.9909047484397888,
+ "steps_run": 800,
+ "real_params": 29610,
+ "sec": 5.8
+}

@@ -1,0 +1,10 @@
+{
+ "arm": "C",
+ "pen": 0.1,
+ "seed": 0,
+ "hit": 600,
+ "final_test_acc": 0.9947343468666077,
+ "steps_run": 600,
+ "real_params": 32130,
+ "sec": 4.0
+}

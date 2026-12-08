@@ -85,6 +85,19 @@ else:
         out.append(f"| {lab} | {[x['hit'] for x in v]} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} | {np.mean([x['mag_cv'] for x in v]):.2f} | {np.mean([x['frac_mag_below_10pct'] for x in v]):.3f} |")
     out.append("")
 
+# ---------------- G7 ----------------
+g7 = {}
+for f in glob.glob(f"{R}/g7_*/final.json"):
+    x = load(f); m = re.search(r"_p(\d+)_s", f); g7.setdefault((int(m[1]), x["pen"], x["arm"]), []).append(x)
+out += ["## G7: conditions from complex numbers (conjugate tying, half-spectrum, phase-only weights)", ""]
+if not g7: out += ["Not run yet.", ""]
+else:
+    out += ["| p | Output penalty | Arm | Real params | Steps to 99% per seed | Median |", "| --- | --- | --- | --- | --- | --- |"]
+    for k in sorted(g7):
+        v = sorted(g7[k], key=lambda x: x["seed"])
+        out.append(f"| {k[0]} | {k[1]} | {k[2]} | {v[0]['real_params']:,} | {[x['hit'] for x in v]} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} |")
+    out += ["", "Read: C-conj vs C-same isolates the conjugate; R-four vs R isolates the reparametrisation; R-four-L1 vs R-four isolates the sparsity condition.", ""]
+
 # ---------------- G3 ----------------
 out += ["## G3: merging single-skill fine-tunes of a pretrained LM", ""]
 g3dirs = sorted(glob.glob(f"{R}/g3_*_s*"))

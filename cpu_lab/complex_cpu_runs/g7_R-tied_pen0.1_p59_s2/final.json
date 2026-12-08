@@ -1,0 +1,10 @@
+{
+ "arm": "R-tied",
+ "pen": 0.1,
+ "seed": 2,
+ "hit": 800,
+ "final_test_acc": 1.0,
+ "steps_run": 800,
+ "real_params": 28352,
+ "sec": 2.7
+}

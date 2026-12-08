@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Run the GPU test suite (docs/GPU_TEST_PLAN.md).   Usage:  bash run_suite.sh [TESTS] [PROFILE]
-#   TESTS   : any of G1 G2 G3 G4 G5 G6, space-separated in quotes (default: "G2 G4 G5 G6 G3 G1")
+#   TESTS   : any of G1 G2 G3 G4 G5 G6 G7, space-separated in quotes (default: "G2 G4 G5 G6 G7 G3 G1")
 #   PROFILE : colab  -> one free T4 (Colab / Kaggle): small models, 3 seeds          (about 20-30 GPU-hours in total)
 #             full   -> a bigger GPU or several: larger models, 5 seeds              (about 3-5x that)
 # Every run writes results/<run>/final.json and is skipped if that file exists, so a disconnected session simply resumes.
 # Several GPUs: GPUS="0 1 2 3" bash run_suite.sh   (runs are spread across them).
 set -uo pipefail
-TESTS=${1:-"G2 G4 G5 G6 G3 G1"}; PROFILE=${2:-colab}; GPUS=${GPUS:-0}; read -ra G <<< "$GPUS"
+TESTS=${1:-"G2 G4 G5 G6 G7 G3 G1"}; PROFILE=${2:-colab}; GPUS=${GPUS:-0}; read -ra G <<< "$GPUS"
 mkdir -p results logs
 if [ "$PROFILE" = "full" ]; then SEEDS="0 1 2 3 4"; G2SIZE=medium; G1SIZE=medium; G1STEPS=20000; G4TASKS="modadd clock weekday plain"; G4FFN="gelu swiglu bilinear cglu"; LM=gpt2-medium
   G5TASKS="modadd clock weekday plain"; G5ARCH="real-gelu real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split"; G5D=384
@@ -40,6 +40,9 @@ for T in $TESTS; do case $T in
     # the 'imaginary part of the output must be zero' condition, its magnitude-penalty control, and the same control on the real network
     for p in cart unit; do for s in 0 1 2 3 4; do run "g6_${p}_impen_s$s" python polar_param.py --param $p --readout re_pen --seed $s; done; done
     for p in cart real; do for l in 0.1 1; do for s in 0 1 2 3 4; do run "g6_${p}_mag${l}_s$s" python polar_param.py --param $p --readout re_magpen --pen $l --seed $s; done; done; done; wait ;;
+  G7)  # conditions complex numbers supply: conjugate tying, half-spectrum (Fourier) parametrisation, phase-only weights; p = 59 and 97
+    for p in 59 97; do for ar in C C-conj C-same R R-tied R-four R-four-L1 C-phaseW; do for pen in 0.0 0.1; do for s in 0 1 2 3 4; do
+      run "g7_${ar}_pen${pen}_p${p}_s$s" python complex_math.py --arm $ar --pen $pen --p $p --seed $s; done; done; done; done; wait ;;
   G3)  # merging single-skill fine-tunes of a real pretrained LM (one GPU at a time: stages depend on each other)
     for s in 0 1; do python merge_lm.py --stage finetune --model $LM --seed $s > logs/g3_finetune_s$s.log 2>&1; done
     python merge_lm.py --stage merges --model $LM --seed 0 > logs/g3_merges.log 2>&1
