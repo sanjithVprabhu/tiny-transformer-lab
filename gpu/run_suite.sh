@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Run the GPU test suite (docs/GPU_TEST_PLAN.md).   Usage:  bash run_suite.sh [TESTS] [PROFILE]
+#   TESTS   : any of G1 G2 G3 G4, space-separated in quotes (default: "G2 G4 G3 G1", cheapest first)
+#   PROFILE : colab  -> one free T4 (Colab / Kaggle): small models, 3 seeds          (about 20-30 GPU-hours in total)
+#             full   -> a bigger GPU or several: larger models, 5 seeds              (about 3-5x that)
+# Every run writes results/<run>/final.json and is skipped if that file exists, so a disconnected session simply resumes.
+# Several GPUs: GPUS="0 1 2 3" bash run_suite.sh   (runs are spread across them).
+set -uo pipefail
+TESTS=${1:-"G2 G4 G3 G1"}; PROFILE=${2:-colab}; GPUS=${GPUS:-0}; read -ra G <<< "$GPUS"
+mkdir -p results logs
+if [ "$PROFILE" = "full" ]; then SEEDS="0 1 2 3 4"; G2SIZE=medium; G1SIZE=medium; G1STEPS=20000; G4TASKS="modadd clock weekday plain"; G4FFN="gelu swiglu bilinear cglu"; LM=gpt2-medium
+else                            SEEDS="0 1 2";     G2SIZE=small;  G1SIZE=small;  G1STEPS=5000;  G4TASKS="modadd clock plain";        G4FFN="gelu bilinear cglu";        LM=gpt2; fi
+
+i=0
+run() {   # run <logname> <command...> : one job per GPU at a time
+  local name=$1; shift; local gpu=${G[$((i % ${#G[@]}))]}
+  echo "[$(date +%H:%M)] $name on GPU $gpu"
+  CUDA_VISIBLE_DEVICES=$gpu "$@" > "logs/$name.log" 2>&1 &
+  i=$((i+1)); if (( i % ${#G[@]} == 0 )); then wait; fi
+}
+
+for T in $TESTS; do case $T in
+  G2)  # adaptive mixing on the 7-skill mixture, clean and with an unlearnable flavour
+    for s in $SEEDS; do for arm in uniform hybrid gated plateau loss hedge; do
+      run "g2_${arm}_clean_s$s" python mix_skills.py --arm $arm --size $G2SIZE --seed $s; done
+      for arm in uniform hybrid gated plateau; do
+      run "g2_${arm}_noise_s$s" python mix_skills.py --arm $arm --size $G2SIZE --seed $s --noise; done; done; wait ;;
+  G4)  # complex multiplication inside a transformer, cyclic tasks vs a non-cyclic control
+    for t in $G4TASKS; do for f in $G4FFN; do for s in $SEEDS; do
+      run "g4_${t}_${f}_s$s" python complex_cyclic.py --task $t --ffn $f --seed $s; done; done; done
+    for f in $G4FFN; do run "g4_modadd_${f}_wd1_s0" python complex_cyclic.py --task modadd --ffn $f --wd 1.0 --seed 0; done; wait ;;
+  G3)  # merging single-skill fine-tunes of a real pretrained LM (one GPU at a time: stages depend on each other)
+    for s in 0 1; do python merge_lm.py --stage finetune --model $LM --seed $s > logs/g3_finetune_s$s.log 2>&1; done
+    python merge_lm.py --stage merges --model $LM --seed 0 > logs/g3_merges.log 2>&1
+    for g in neuron attn mlp random tensor early late; do python merge_lm.py --stage mix --gran $g --model $LM --seed 0 > logs/g3_mix_$g.log 2>&1; done
+    python merge_lm.py --stage knockout --model $LM --seed 0 > logs/g3_knockout.log 2>&1
+    if [ "$PROFILE" = "full" ]; then for s in 1 2; do for g in neuron attn mlp random; do
+      python merge_lm.py --stage mix --gran $g --model $LM --seed $s > logs/g3_mix_${g}_s$s.log 2>&1; done; done; fi ;;
+  G1)  # real-text mixing with a reference model and the plateau-aware rule
+    [ -f data/prose/train.bin ] || python prepare_data.py --local
+    GPUS="$GPUS" bash run_all.sh $G1SIZE $G1STEPS "$SEEDS" ;;
+esac; done
+wait
+python analyze_suite.py

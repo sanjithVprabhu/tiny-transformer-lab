@@ -1,0 +1,97 @@
+# GPU test plan
+
+Which hypotheses from the CPU study still need testing, which do not, and the exact conditions for each GPU test.
+Everything runs from `gpu/` with `bash run_suite.sh [TESTS] [PROFILE]`, or from `gpu/colab_suite.ipynb` on free Colab.
+Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SUITE_SUMMARY.md` with a verdict per kill criterion.
+
+## 1. All hypotheses: test or not
+
+| # | Hypothesis | CPU result | GPU test? | Why |
+| --- | --- | --- | --- | --- |
+| H9 | Feeding the skills/flavours not yet learned saves steps | Held: 26% fewer steps, 5/5 seeds; gone on real text | **Yes: G2 and G1** | The strongest result; needs scale and real text |
+| H18 | Complex numbers help training | Held on mod-59 (about 3x); none in the transformer on worked addition | **Yes: G4** | Untested middle ground: transformers on cyclic tasks |
+| H17 | All-skill models can be built from single-skill models | Per-neuron mixing works 5/5; attention holds a shared reader | **Yes: G3** | Only matters if it holds on a real pretrained LM |
+| H11 | RL/bandit control of training | Failed (0/5) | Inside G2 only (the `hedge` arm, as a negative control) | Cheap to include; not a test of its own |
+| H10 | Predict a task's direction without training | Works on regular families only | Later (optional) | Needs a family of many related fine-tunes; design after G3 |
+| H3, H4 | Shadow on a few axes; small information budget | True in hindsight; axes not findable early | No | Needs a new idea for finding axes early, not more compute |
+| H1, H2, H8 | Normal modes; connected solution families; saddle plateau | Explained / confirmed | No | Understanding, not a speed-up; G3 re-checks connectivity for free |
+| H5 | The network is basically linear | Refuted | No | |
+| H6 | One-block extrapolation | Refuted | No | |
+| H7 | Butterfly amplification | Refuted | No | |
+| H12 | Cheaper backprop by dropping ingredients | Mostly refuted (only lazy-2, unstable) | No | |
+| H13 | The loss shape can be swapped | Refuted | No | |
+| H14 | Each weight converges by its own law | Refuted: settling is collective | No | |
+| H15 | Per-weight speed-up / damping | Refuted | No | |
+| H16 | The click can be predicted early | Refuted beyond the learning rate | No | |
+
+## 2. Conditions for each test
+
+### G1: real-text mixing with a reference model (`mix_text.py`, `run_all.sh`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Does excess-loss or plateau-aware mixing reach a target loss sooner than uniform on real text with noise and redundancy? |
+| Data | prose, code, maths (target), random bytes (unlearnable), one repeated paragraph (learnable then useless); `prepare_data.py` (`--local` needs no download) |
+| Model | byte-level GPT: small 11M (colab), medium 85M (full) |
+| Arms | uniform, loss, hybrid, gated, excess (DoReMi-style), plateau (new); a short uniform reference run first |
+| Training | AdamW 6e-4, warm-up 200, cosine; batch 64, context 256; 5,000 steps (colab) / 20,000 (full); weights re-set every 50 steps, floor 3% |
+| Seeds | 3 (colab) / 5 (full) |
+| Metric | steps to reach uniform's final target loss; final target loss; share of batches on noise and repeat |
+| Kill criterion | plateau or excess reaches uniform's final loss at least 15% sooner on most seeds without ending worse; otherwise mixing does not transfer to real text at this scale |
+
+### G2: mixing on the seven skills at scale (`mix_skills.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Does the CPU result (hybrid 26% fewer steps) hold for models 60-500x bigger, and does a plateau-aware rule beat it? |
+| Data | the 7 CPU skills (add, add3, reverse, sort, digit sum, affine lookup, swap), 3,000 items each; 100 unseen test items per skill; optional unlearnable noise flavour |
+| Model | byte-level GPT trained from scratch: small 11M (colab), medium 85M (full) |
+| Arms | uniform, loss, hybrid, gated, hedge (negative control), plateau (new); noise condition: uniform, hybrid, gated, plateau |
+| Training | AdamW 1e-3, warm-up 200, cosine over 6,000 steps, batch 128; weights re-set every 25 steps, floor 3% |
+| Seeds | 3 (colab) / 5 (full) |
+| Metric | steps until all 7 skills are at or above 90% (checked every 100 steps); step each skill finishes; batch shares |
+| Kill criterion | hybrid at least 15% fewer steps than uniform on most seeds; if not, the CPU result was a small-model effect |
+
+### G3: merging skill fine-tunes of a pretrained LM (`merge_lm.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | On GPT-2, do fixed merges fail, does learned per-neuron mixing recover an all-skill model, and is attention the key part? |
+| Data | the same 7 skills, tokenised with GPT-2's tokenizer; loss on answers only |
+| Models | GPT-2 124M (colab), GPT-2 medium 355M (full; needs a GPU with more than 16 GB) |
+| Fine-tunes | 1 all-skill model (4,000 steps) and 7 single-skill models (1,500 steps each), AdamW 1e-4, batch 32; seeds 0 and 1 (seed 1 is used for the same-skill connectivity check) |
+| Fixed merges | sum, mean, x0.3/0.5/0.7, TIES; straight paths add-all, add-sort, add-add(seed 1) |
+| Learned mixing | granularities: tensor, neuron, attention-only, MLP-only, early layers, late layers, random directions (control); Adam 0.02, 3,000 steps |
+| Knock-outs | on the neuron mix: remove one skill from attention, then from MLP, and test every skill; neuron selectivity |
+| Metric | accuracy per skill; step all skills reach 90%; worst skill at the end |
+| Kill criterion | attention-only clearly better than MLP-only (worst skill at least 5 points higher), and neuron mixing beats random directions; otherwise the shared-reader explanation does not transfer |
+
+### G4: complex multiplication on cyclic tasks (`complex_cyclic.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Does a complex-multiply feed-forward block help a transformer when the task is a rotation? |
+| Tasks | modadd (a+b mod 97), clock arithmetic, weekday arithmetic (full only), plain 3-digit addition (control) |
+| Model | byte-level transformer, width 256, 4 layers, 4 heads; feed-forward parameters matched |
+| Feed-forward | gelu, swiglu (full only), bilinear (control), cglu (complex) |
+| Training | AdamW 1e-3, weight decay 0.1 (plus 1.0 on modadd, seed 0), batch 256, up to 20,000 steps |
+| Seeds | 3 (colab) / 5 (full) |
+| Metric | steps until test accuracy reaches 99% (checked every 250 steps) |
+| Kill criterion | cglu needs at most 0.67x gelu's steps on modadd or clock, and shows no gain on plain addition |
+
+## 3. Running it
+
+- **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one test per session (G2, then G4, G3, G1). Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 12-18 T4-hours, so three or four sessions.
+- **Kaggle (free, about 30 GPU-hours a week, 2x T4):** same commands; set `GPUS="0 1"` to use both GPUs for G1, G2 and G4.
+- **A rented or lab GPU:** `bash run_suite.sh "G2 G4 G3 G1" full`.
+- Time estimates are rough; the first runs' logs give the real speed. `logs/` has one log per run.
+
+## 4. What each outcome would mean
+
+| Outcome | Meaning | Next step |
+| --- | --- | --- |
+| G2 holds, plateau arm wins | Skill-aware mixing scales, and modelling plateaus adds to it | Write up; compare with Aioli and Online Data Mixing on their benchmarks |
+| G2 holds, G1 fails | Mixing helps when data has clear skills, not on smooth text domains | Build skill-labelled real data (e.g. task mixtures) for G1 |
+| G3 holds | Merging by learned attention-neuron mixes is a cheap way to combine fine-tunes | Test on larger open models and real tasks |
+| G4 holds on modadd and clock, not plain | Matching the block's maths to a task's structure is a real lever | Try complex blocks in models trained on time, date and periodic data |
+| Everything fails | The CPU results were small-model effects | Report them as such; the negative results still stand |

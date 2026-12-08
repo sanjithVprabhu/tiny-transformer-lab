@@ -14,7 +14,7 @@ CUDA_VISIBLE_DEVICES=${GPUS%% *} python mix_text.py --arm ref --size "$SIZE" --s
 
 # 2) every arm x seed
 jobs=()
-for s in $SEEDS; do for arm in uniform loss hybrid gated excess; do jobs+=("$arm $s"); done; done
+for s in $SEEDS; do for arm in uniform loss hybrid gated excess plateau; do jobs+=("$arm $s"); done; done
 i=0; read -ra G <<< "$GPUS"
 for j in "${jobs[@]}"; do
   set -- $j; arm=$1; s=$2; gpu=${G[$((i % ${#G[@]}))]}

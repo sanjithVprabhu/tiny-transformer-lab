@@ -3,3 +3,5 @@ data/
 __pycache__/
 *.pyc
 gpu/data/
+gpu/results/
+gpu/logs/

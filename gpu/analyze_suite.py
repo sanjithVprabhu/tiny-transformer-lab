@@ -1,0 +1,101 @@
+"""Summarise every finished GPU test against its kill criterion (docs/GPU_TEST_PLAN.md). Writes results/SUITE_SUMMARY.md.
+Safe to run at any time: tests with no results yet are listed as not run."""
+import glob, json, os, re
+import numpy as np
+
+R = "results"; out = ["# GPU suite summary", ""]
+load = lambda p: json.load(open(p)) if os.path.exists(p) else None
+
+def ttest(a, b):
+    d = np.array(a, float) - np.array(b, float)
+    if len(d) < 2 or d.std(ddof=1) == 0: return None
+    t = d.mean() / (d.std(ddof=1) / np.sqrt(len(d)))
+    try:
+        from scipy import stats; return float(2 * stats.t.sf(abs(t), len(d) - 1))
+    except ImportError: return None
+
+# ---------------- G2 ----------------
+runs = {}
+for f in glob.glob(f"{R}/g2_*/final.json"):
+    m = re.match(r".*/g2_(\w+?)_(\w+?)_(clean|noise)_s(\d+)/final.json", f)
+    if m: runs[(m[2], m[3], int(m[4]))] = load(f)
+out += ["## G2: data mixing on seven skills", ""]
+if not runs: out += ["Not run yet.", ""]
+else:
+    cap = max(v["steps_run"] for v in runs.values())
+    for cond in ("clean", "noise"):
+        arms = sorted({a for a, c, _ in runs if c == cond}); seeds = sorted({s for _, c, s in runs if c == cond})
+        if not arms: continue
+        out += [f"**{cond}** (steps until all 7 skills >= 90%; a run that never got there counts as {cap})", "", "| Arm | Per seed | Mean | vs uniform |", "| --- | --- | --- | --- |"]
+        base = [(runs.get(("uniform", cond, s)) or {}).get("hit") or cap for s in seeds]
+        for a in arms:
+            h = [(runs.get((a, cond, s)) or {}).get("hit") or cap for s in seeds]; p = ttest(base, h) if a != "uniform" else None
+            out.append(f"| {a} | {h} | {np.mean(h):.0f} | {'' if a == 'uniform' else f'{(1 - np.mean(h) / np.mean(base)) * 100:+.0f}% fewer' + (f', p = {p:.3f}' if p else '')} |")
+        out.append("")
+    hy = [(runs.get(("hybrid", "clean", s)) or {}).get("hit") or cap for s in sorted({s for _, c, s in runs if c == "clean"})]
+    un = [(runs.get(("uniform", "clean", s)) or {}).get("hit") or cap for s in sorted({s for _, c, s in runs if c == "clean"})]
+    if hy and un:
+        ok = sum(h <= 0.85 * u for h, u in zip(hy, un)); out += [f"Kill criterion (hybrid >= 15% fewer steps than uniform on most seeds): {ok}/{len(hy)} seeds -> **{'HOLDS' if ok > len(hy) / 2 else 'FAILS'}**", ""]
+
+# ---------------- G4 ----------------
+g4 = {}
+for f in glob.glob(f"{R}/g4_*/final.json"):
+    m = re.match(r".*/g4_(\w+?)_(\w+?)_wd([\d.]+)_s(\d+)/final.json", f)
+    if m: g4[(m[1], m[2], float(m[3]), int(m[4]))] = load(f)
+out += ["## G4: complex multiplication on cyclic tasks", ""]
+if not g4: out += ["Not run yet.", ""]
+else:
+    out += ["| Task | Weight decay | FFN | Steps to target per seed | Median |", "| --- | --- | --- | --- | --- |"]
+    for (t, wd) in sorted({(t, wd) for t, _, wd, _ in g4}):
+        for f in ("gelu", "swiglu", "bilinear", "cglu"):
+            v = [g4[k] for k in sorted(g4) if k[0] == t and k[1] == f and k[2] == wd]
+            if v:
+                hs = [x["hit"] if x["hit"] else f"none ({x['final_test_acc']:.2f})" for x in v]; num = [x["hit"] or x["steps_run"] for x in v]
+                out.append(f"| {t} | {wd} | {f} | {hs} | {np.median(num):.0f} |")
+    out += ["", "Kill criterion: complex (cglu) reaches the target in <= 0.67x the steps of gelu on modadd or clock, and not on plain (control).", ""]
+
+# ---------------- G3 ----------------
+out += ["## G3: merging single-skill fine-tunes of a pretrained LM", ""]
+g3dirs = sorted(glob.glob(f"{R}/g3_*_s*"))
+if not g3dirs: out += ["Not run yet.", ""]
+for d in g3dirs:
+    ft = load(f"{d}/finetune_acc.json"); mg = load(f"{d}/merges.json"); ko = load(f"{d}/knockout.json")
+    out += [f"### {os.path.basename(d)}", ""]
+    if ft: out += ["Fine-tuned models, accuracy per skill:", "", "```", *[f"{k:9s} {v}" for k, v in ft.items()], "```", ""]
+    if mg: out += ["Fixed merges, worst / mean skill accuracy: " + "; ".join(f"{k}: {min(v.values()):.2f} / {np.mean(list(v.values())):.2f}" for k, v in mg["merges"].items()), ""]
+    mixes = {os.path.basename(p)[4:-5]: load(p) for p in glob.glob(f"{d}/mix_*.json")}
+    if mixes:
+        out += ["| Mixing granularity | Coefficients | Step all >= 90% | Worst skill at end |", "| --- | --- | --- | --- |"]
+        for g, v in sorted(mixes.items()):
+            last = v["curve"][-1]["acc"] if v["curve"] else {}
+            out.append(f"| {g} | {v['n_coef']:,} | {v['hit']} | {min(last.values()) if last else ''} |")
+        if "attn" in mixes and "mlp" in mixes and mixes["attn"]["curve"] and mixes["mlp"]["curve"]:
+            wa, wm = min(mixes["attn"]["curve"][-1]["acc"].values()), min(mixes["mlp"]["curve"][-1]["acc"].values())
+            out += ["", f"Kill criterion (attention-only clearly better than MLP-only): worst skill {wa:.2f} vs {wm:.2f} -> **{'HOLDS' if wa > wm + 0.05 else 'FAILS'}**"]
+        out.append("")
+    if ko:
+        for where in ("attn", "mlp"):
+            K = ko[f"knockout_{where}"]; full = ko["full"]; sk = list(full)
+            own = np.mean([full[g] - K[g][g] for g in sk]); oth = np.mean([full[f] - K[g][f] for g in sk for f in sk if f != g])
+            out.append(f"Knock-out from {where}: own skill drops {own:.2f}, other skills drop {oth:.2f}")
+        out += ["", f"Selectivity: {ko['selectivity']}", ""]
+
+# ---------------- G1 ----------------
+out += ["## G1: real-text mixing", ""]
+g1 = {}
+for f in glob.glob(f"{R}/*_s*/metrics.jsonl"):
+    m = re.match(r".*/(tiny|small|medium)_(\w+?)_s(\d+)/metrics.jsonl", f)
+    if m: g1[(m[1], m[2], int(m[3]))] = [json.loads(l) for l in open(f)]
+if not g1: out += ["Not run yet.", ""]
+else:
+    for size in sorted({k[0] for k in g1}):
+        uni = [v for k, v in g1.items() if k[0] == size and k[1] == "uniform"]
+        if not uni: continue
+        target = np.mean([r[-1]["target_mean"] for r in uni])     # uniform's final target loss
+        out += [f"**{size}**: steps to reach uniform's final target loss ({target:.3f}); final target loss", "", "| Arm | Steps per seed | Final loss per seed |", "| --- | --- | --- |"]
+        for arm in ("uniform", "loss", "hybrid", "gated", "excess", "plateau"):
+            v = [g1[k] for k in sorted(g1) if k[0] == size and k[1] == arm]
+            if v: out.append(f"| {arm} | {[next((r['step'] for r in x if r['target_mean'] <= target), None) for x in v]} | {[x[-1]['target_mean'] for x in v]} |")
+        out += ["", "Kill criterion: plateau or excess reaches uniform's final loss >= 15% sooner on most seeds without ending worse.", ""]
+
+open(f"{R}/SUITE_SUMMARY.md", "w").write("\n".join(out)); print("\n".join(out))

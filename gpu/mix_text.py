@@ -12,6 +12,8 @@ Arms (--arm):
   hybrid   : p ∝ L_d * (1 + relative drop since the last check)
   gated    : p ∝ L_d, but only for domains whose loss fell > 2% over the last 4 checks (others get the floor)
   excess   : p ∝ max(L_d - L_ref_d, 0)  where L_ref comes from a reference run (--ref path/final.json)
+  plateau  : p ∝ excess_d * (1 + relative drop) * (1 + stalled_d), stalled = no drop > 2% over 4 checks while the excess is
+             above the median: keeps feeding a domain that is still far from the reference but has paused (needs --ref)
   ref      : a uniform run whose final per-domain losses are used as L_ref by 'excess'  (same as uniform, shorter)
 Every arm gives each domain at least --floor share. Weights are re-set every --every_k steps.
 
@@ -77,7 +79,7 @@ def val_losses(model, data, amp):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--arm", default="uniform", choices=["uniform", "loss", "hybrid", "gated", "excess", "ref"])
+    ap.add_argument("--arm", default="uniform", choices=["uniform", "loss", "hybrid", "gated", "excess", "plateau", "ref"])
     ap.add_argument("--size", default="small", choices=list(SIZES)); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--steps", type=int, default=5000); ap.add_argument("--batch", type=int, default=64); ap.add_argument("--ctx", type=int, default=256)
     ap.add_argument("--lr", type=float, default=6e-4); ap.add_argument("--warmup", type=int, default=200)
@@ -86,13 +88,13 @@ def main():
     ap.add_argument("--out", default="results"); ap.add_argument("--name", default=None)
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"; torch.manual_seed(a.seed)
-    amp = torch.autocast("cuda", dtype=torch.bfloat16) if dev == "cuda" else torch.autocast("cpu", enabled=False)
+    amp = torch.autocast("cuda", dtype=torch.bfloat16) if dev == "cuda" and torch.cuda.is_bf16_supported() else torch.autocast("cpu", enabled=False)   # T4: fp32
     name = a.name or f"{a.size}_{a.arm}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
     json.dump({**vars(a), "device": dev, "torch": torch.__version__}, open(f"{od}/config.json", "w"), indent=1)
     model = GPT(**SIZES[a.size], ctx=a.ctx).to(dev); nparams = sum(p.numel() for p in model.parameters())
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.1)
     data = Data(a.ctx, dev, a.seed); nd = len(DOMAINS); w = np.ones(nd) / nd; prev = None; hist = []
-    ref = json.load(open(a.ref))["val"] if a.arm == "excess" else None
+    ref = json.load(open(a.ref))["val"] if a.arm in ("excess", "plateau") else None
     log = open(f"{od}/metrics.jsonl", "w"); t0 = time.time()
     print(f"[{name}] {nparams/1e6:.1f}M params on {dev}", flush=True)
     for step in range(a.steps):
@@ -102,6 +104,11 @@ def main():
             elif a.arm == "hybrid": sc = L * (1 + (np.maximum(prev - L, 0) / np.maximum(prev, 1e-9) if prev is not None else 0))
             elif a.arm == "gated": sc = np.where((hist[-5] - L) / np.maximum(hist[-5], 1e-9) > 0.02, L, 0.0) if len(hist) > 4 else L.copy()
             elif a.arm == "excess": sc = np.maximum(L - np.array([ref[d] for d in DOMAINS]), 0)
+            elif a.arm == "plateau":   # excess loss (guards noise and repeat) x recent progress, plus a bonus for domains that are stalled but still far from the reference
+                ex = np.maximum(L - np.array([ref[d] for d in DOMAINS]), 0)
+                rel = np.maximum(prev - L, 0) / np.maximum(prev, 1e-9) if prev is not None else np.zeros(nd)
+                stalled = ((hist[-5] - L) / np.maximum(hist[-5], 1e-9) <= 0.02) & (ex > np.median(ex)) if len(hist) > 4 else np.zeros(nd, bool)
+                sc = ex * (1 + rel) * (1 + stalled)
             prev = L
             if sc.sum() <= 0: sc = np.ones(nd)
             w = (1 - nd * a.floor) * sc / sc.sum() + a.floor

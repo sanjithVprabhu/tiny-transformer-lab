@@ -94,3 +94,8 @@ Snapshots: `snap_0..3_*.npz` (small model stages), `snap_big_*.npz` (168k-param 
 Open `explorer/index.html` through any static server (`python -m http.server` inside `explorer/`, then visit
 http://localhost:8000). Pick a problem and a stage, click any neuron, switch forward/backward, or use
 "Work it out" to practise each calculation.
+
+
+## GPU test suite
+
+The hypotheses still worth testing at scale, with exact conditions and kill criteria, are in [docs/GPU_TEST_PLAN.md](docs/GPU_TEST_PLAN.md). Run them with `cd gpu && bash run_suite.sh` or, on free Colab, with [gpu/colab_suite.ipynb](gpu/colab_suite.ipynb).
