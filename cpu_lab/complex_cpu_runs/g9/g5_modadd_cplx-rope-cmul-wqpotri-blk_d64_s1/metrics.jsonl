@@ -1,0 +1,5 @@
+{"step": 250, "loss": 1.586, "train_acc": 0.018, "test_acc": 0.011, "sec": 26.2}
+{"step": 500, "loss": 0.4826, "train_acc": 0.602, "test_acc": 0.541, "sec": 54.8}
+{"step": 750, "loss": 0.0502, "train_acc": 0.97, "test_acc": 0.9335, "sec": 83.3}
+{"step": 1000, "loss": 0.0249, "train_acc": 0.99, "test_acc": 0.9835, "sec": 109.9}
+{"step": 1250, "loss": 0.0026, "train_acc": 0.994, "test_acc": 0.992, "sec": 136.6}

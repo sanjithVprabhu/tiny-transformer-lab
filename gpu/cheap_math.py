@@ -46,6 +46,11 @@ def quant(w, mode):
     unit = torch.polar(torch.ones_like(k), k * (np.pi / 2))
     unit = torch.complex(torch.round(unit.real), torch.round(unit.imag))          # exact {1, i, -1, -i}
     if mode == "fairy": s = w.abs().mean().detach(); return ste(w, s * unit)
+    if mode == "fairy2":   # iFairy's scaling: one scale for weights sent to +-1, another for those sent to +-i
+        on_re = (unit.imag == 0)
+        a = w.abs()
+        s_re = (a * on_re).sum().detach() / on_re.sum().clamp_min(1); s_im = (a * ~on_re).sum().detach() / (~on_re).sum().clamp_min(1)
+        return ste(w, torch.complex(unit.real * s_re, unit.imag * s_im))
     if mode == "pot4":  s = w.abs().max().detach(); return ste(w, pot(w.abs(), s, False) * unit)
     if mode == "potri":
         s = torch.maximum(w.real.abs().max(), w.imag.abs().max()).detach()
@@ -73,7 +78,7 @@ class Net(nn.Module):
         return o.real if o.is_complex() else o
     def n_real(s): return sum(q.numel() * (2 if q.is_complex() else 1) for q in s.parameters())
 
-BITS = {"float": "fp32", "pot": 4, "tern": 1.58, "fairy": 2, "pot4": 5, "potri": 9}   # bits per stored weight (complex: per complex number)
+BITS = {"float": "fp32", "fairy2": 2, "pot": 4, "tern": 1.58, "fairy": 2, "pot4": 5, "potri": 9}   # bits per stored weight (complex: per complex number)
 
 def main():
     arms = ["R", "R-pot", "R-tern", "C", "C-fairy", "C-pot4", "C-potri", "C-conj", "C-conj-fairy", "C-conj-pot4", "C-conj-potri"]

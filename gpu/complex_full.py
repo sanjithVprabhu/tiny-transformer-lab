@@ -22,6 +22,24 @@ import argparse, json, os, time, math, contextlib
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
 import skills as S
 from complex_cyclic import make_task, Net as RealNet
+import torch.nn.utils.parametrize as P
+from cheap_math import quant
+
+class Round(nn.Module):   # forward pass sees the rounded weight; the gradient passes straight through to the shadow weight
+    def __init__(s, mode): super().__init__(); s.mode = mode
+    def forward(s, w): return quant(w, s.mode)
+
+def round_weights(model, mode, scope="all"):
+    """Round every weight matrix and embedding table (not norm gains) to the cheap set `mode` (see cheap_math.py).
+    scope 'blocks': only the transformer blocks' projections; embeddings and output head stay full precision (as BitNet / iFairy)."""
+    n = 0
+    mods = [m for b in model.blocks for m in b.modules()] if scope == "blocks" else list(model.modules())
+    for mod in mods:
+        for pn in ("w", "weight", "E", "c"):
+            p = getattr(mod, pn, None)
+            if isinstance(p, nn.Parameter) and p.dim() == 2 and not isinstance(mod, (nn.LayerNorm, CNorm)):
+                P.register_parametrization(mod, pn, Round(mode)); n += p.numel()
+    return n
 
 def cparam(*shape, scale):
     return nn.Parameter(torch.complex(torch.randn(*shape), torch.randn(*shape)) * (scale / math.sqrt(2)))
@@ -104,12 +122,18 @@ def main():
     ap.add_argument("--digit_fourier", type=float, default=0.0, help="complex only: >0 stores digit embeddings as 10 frequencies around a 10-step clock, with this group-sparsity weight")
     ap.add_argument("--out_pen", type=float, default=0.0, help="any model: penalty on the size of the logits (mean of squares over answer positions)")
     ap.add_argument("--im_pen", type=float, default=0.0, help="complex models only: penalty pushing the imaginary part of every logit to zero (0 = discard it)")
+    ap.add_argument("--wq", default="float", choices=["float", "pot", "tern", "fairy", "fairy2", "pot4", "potri"],
+                    help="round all weight matrices: real models pot (shift) / tern; complex models fairy {+-1,+-i}, pot4 (2^e i^k), potri (parts each 0 or +-2^e)")
+    ap.add_argument("--wq_scope", default="all", choices=["all", "blocks"], help="round everything, or only the blocks (embeddings and head stay float)")
     ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"; torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
-    tag = ("" if a.im_pen == 0 else f"-impen{a.im_pen}") + ("-conj" if a.readout == "conj" else "") + ("" if a.digit_fourier == 0 else f"-dfour{a.digit_fourier}") + ("" if a.out_pen == 0 else f"-outpen{a.out_pen}")
+    tag = ("" if a.im_pen == 0 else f"-impen{a.im_pen}") + ("-conj" if a.readout == "conj" else "") + ("" if a.digit_fourier == 0 else f"-dfour{a.digit_fourier}") + ("" if a.out_pen == 0 else f"-outpen{a.out_pen}") + ("" if a.wq == "float" else f"-wq{a.wq}") + ("-blk" if a.wq != "float" and a.wq_scope == "blocks" else "")
     name = f"g5_{a.task}_{a.arch}{tag}_d{a.d}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
     train, test = make_task(a.task, seed=0); model = build(a.arch, a.d, a.layers, a.heads, a.readout, a.digit_fourier > 0).to(dev)
+    if a.wq != "float":
+        assert (a.wq in ("pot", "tern")) == a.arch.startswith("real"), "pot/tern are for real models, fairy/pot4/potri for complex"
+        round_weights(model, a.wq, a.wq_scope)
     cfg = vars(a) | {"real_params": n_real(model), "width": getattr(model.blocks[0].n1, "g", None).numel() if a.arch.startswith("cplx") else a.d}
     json.dump(cfg, open(os.path.join(od, "config.json"), "w"), indent=1)
     amp = S.amp(dev) if a.arch.startswith("real") else contextlib.nullcontext()          # complex tensors stay fp32

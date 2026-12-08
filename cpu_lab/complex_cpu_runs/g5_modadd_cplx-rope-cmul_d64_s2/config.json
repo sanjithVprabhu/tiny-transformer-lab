@@ -1,0 +1,22 @@
+{
+ "task": "modadd",
+ "arch": "cplx-rope-cmul",
+ "seed": 2,
+ "d": 64,
+ "layers": 2,
+ "heads": 4,
+ "steps": 6000,
+ "batch": 256,
+ "lr": 0.001,
+ "wd": 0.1,
+ "eval_every": 250,
+ "target": 0.99,
+ "readout": "head",
+ "digit_fourier": 0.0,
+ "out_pen": 0.0,
+ "im_pen": 0.0,
+ "wq": "float",
+ "out": "/tmp/g5q",
+ "real_params": 117640,
+ "width": 40
+}

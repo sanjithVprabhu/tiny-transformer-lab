@@ -1,0 +1,10 @@
+{"step": 250, "loss": 1.3342, "train_acc": 0.006, "test_acc": 0.0065, "sec": 28.9}
+{"step": 500, "loss": 0.472, "train_acc": 0.28, "test_acc": 0.2785, "sec": 56.7}
+{"step": 750, "loss": 0.2075, "train_acc": 0.72, "test_acc": 0.7505, "sec": 86.1}
+{"step": 1000, "loss": 0.1434, "train_acc": 0.834, "test_acc": 0.826, "sec": 113.1}
+{"step": 1250, "loss": 0.0508, "train_acc": 0.912, "test_acc": 0.9205, "sec": 142.1}
+{"step": 1500, "loss": 0.029, "train_acc": 0.95, "test_acc": 0.939, "sec": 172.4}
+{"step": 1750, "loss": 0.0146, "train_acc": 0.98, "test_acc": 0.9755, "sec": 201.2}
+{"step": 2000, "loss": 0.0461, "train_acc": 0.926, "test_acc": 0.918, "sec": 230.0}
+{"step": 2250, "loss": 0.0334, "train_acc": 0.964, "test_acc": 0.965, "sec": 259.6}
+{"step": 2500, "loss": 0.0075, "train_acc": 0.986, "test_acc": 0.99, "sec": 287.3}

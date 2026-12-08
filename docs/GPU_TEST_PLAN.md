@@ -10,7 +10,7 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | --- | --- | --- | --- | --- |
 | H9 | Feeding the skills/flavours not yet learned saves steps | Held: 26% fewer steps, 5/5 seeds; gone on real text | **Yes: G2 and G1** | The strongest result; needs scale and real text |
 | H18 | Complex numbers help training | Held on mod-59 (about 3x); none in the transformer on worked addition | **Yes: G4, G5, G6** | Untested middle ground: transformers on cyclic tasks (G4: complex block; G5: complex end to end; G6: how to parametrise) |
-| H19 | Weights a chip multiplies for free (shift / swap) train as fast as float | Complex: yes (rounded complex weights within ~1.2x of float; C-conj-potri 600 steps vs real float 800); real power-of-two 3x slower with the output penalty | **Yes: G8** | Needs p = 97, 5 seeds, then the transformer (G5) |
+| H19 | Weights a chip multiplies for free (shift / swap) train as fast as float | Small net: complex yes, real power-of-two 3x slower. Transformer: shift-only complex as fast or faster than every float model on mod-97 (1000-1250 steps to 95%), but ~1.4x slower than real on plain addition; 2-bit complex beats ternary on mod-97, ties on plain | **Yes: G8, G9** | Rotation-task result is clear; the general (non-rotation) claim needs scale, as in iFairy |
 | H17 | All-skill models can be built from single-skill models | Per-neuron mixing works 5/5; attention holds a shared reader | **Yes: G3** | Only matters if it holds on a real pretrained LM |
 | H11 | RL/bandit control of training | Failed (0/5) | Inside G2 only (the `hedge` arm, as a negative control) | Cheap to include; not a test of its own |
 | H10 | Predict a task's direction without training | Works on regular families only | Later (optional) | Needs a family of many related fine-tunes; design after G3 |
@@ -129,6 +129,19 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Seeds | 5 |
 | Metric | steps to 99% test accuracy; bits per weight |
 | Kill criterion | a rounded arm is worth keeping if it reaches 99% within 1.5x its float control's steps on most seeds |
+
+### G9: G8's cheap weights inside the transformer (`complex_full.py --wq`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Do multiplier-free weights still train well inside a transformer, and on a task that is not a rotation? |
+| Arms | complex: potri (real and imaginary parts each 0 or +-2^e: shift-only), fairy ({+-1,+-i}), fairy2 (iFairy's two scales), pot4 (2^e i^k); real: pot (power-of-two), tern (BitNet-style ternary). Scope `all` (every matrix and embedding rounded) or `blocks` (embeddings and output head stay float, as in BitNet and iFairy) |
+| Controls | the G5 float models: cplx-rope-cmul and real-swiglu |
+| Tasks | modadd (rotation), plain addition (not a rotation), weekday |
+| Seeds | 3 |
+| Metric | steps to 99% and to 95% test accuracy |
+| Kill criterion | a rounded complex model is worth keeping if it reaches 95% within 1.5x of its float control on most seeds, and on plain addition within 1.5x of real-swiglu; the 2-bit comparison is fairy2 against real tern (blocks scope) |
+| CPU result (d 64, 2 layers) | modadd, steps to 95%: shift-only complex (blocks) 1000/1000/1250 vs complex float 750/2250/2250, real float 1500-2750, real pot 1250-2250, real ternary 2750-3500 (never 99%). plain: shift-only complex 1500-1750 vs real float 750-1750 and real pot (blocks) 1000-1250. 2-bit: fairy2 beats ternary on modadd (1500 vs 3250 to 95%), ties on plain. Rounding the embeddings and head too breaks {+-1,+-i} (51-88%). Weekday: no model passes |
 
 ## 3. Running it
 

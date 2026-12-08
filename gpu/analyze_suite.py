@@ -69,7 +69,7 @@ else:
             if v:
                 hs = [x["hit"] if x["hit"] else f"none ({x['final_test_acc']:.2f})" for x in v]
                 out.append(f"| {t} | {d} | {ar} | {v[0]['real_params']:,} | {hs} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} | {np.median([x['sec'] for x in v]):.0f} |")
-    out += ["", "Kill criterion: the best complex model needs <= 0.67x the steps of real-swiglu on the cyclic tasks (modadd, clock, weekday) and <= 1.25x on plain addition.", ""]
+    out += ["", "Kill criterion: the best complex model needs <= 0.67x the steps of real-swiglu on the cyclic tasks (modadd, clock, weekday) and <= 1.25x on plain addition.", "G9 rows (-wq...): weights rounded to cheap sets. Kill: a rounded complex model is worth keeping if it reaches the target within 1.5x the steps of cplx-rope-cmul on most seeds, and on plain addition within 1.5x of real-swiglu.", ""]
 
 # ---------------- G6 ----------------
 g6 = [load(f) for f in sorted(glob.glob(f"{R}/g6_*/final.json"))]
