@@ -10,6 +10,7 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | --- | --- | --- | --- | --- |
 | H9 | Feeding the skills/flavours not yet learned saves steps | Held: 26% fewer steps, 5/5 seeds; gone on real text | **Yes: G2 and G1** | The strongest result; needs scale and real text |
 | H18 | Complex numbers help training | Held on mod-59 (about 3x); none in the transformer on worked addition | **Yes: G4, G5, G6** | Untested middle ground: transformers on cyclic tasks (G4: complex block; G5: complex end to end; G6: how to parametrise) |
+| H19 | Weights a chip multiplies for free (shift / swap) train as fast as float | Complex: yes (rounded complex weights within ~1.2x of float; C-conj-potri 600 steps vs real float 800); real power-of-two 3x slower with the output penalty | **Yes: G8** | Needs p = 97, 5 seeds, then the transformer (G5) |
 | H17 | All-skill models can be built from single-skill models | Per-neuron mixing works 5/5; attention holds a shared reader | **Yes: G3** | Only matters if it holds on a real pretrained LM |
 | H11 | RL/bandit control of training | Failed (0/5) | Inside G2 only (the `hedge` arm, as a negative control) | Cheap to include; not a test of its own |
 | H10 | Predict a task's direction without training | Works on regular families only | Later (optional) | Needs a family of many related fine-tunes; design after G3 |
@@ -117,6 +118,18 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Metric | steps to 99% test accuracy; real parameter count |
 | Kill criterion | a condition is worth keeping if it beats its own control (C-conj vs C-same, R-four-L1 vs R) on most seeds, with the penalty on |
 
+### G8: cheap-arithmetic weights (`cheap_math.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Can every weight be a number a chip multiplies for free (bit shift, sign flip, swap of real and imaginary parts) without costing training steps? |
+| Arms | R float; R-pot (sign x 2^e, e in [-7, 0], 4 bits: multiply = shift); R-tern ({-1, 0, +1}, BitNet-style); C float; C-fairy ({+-1, +-i}, iFairy-style: multiply = swap + sign); C-pot4 (2^e x i^k: shift + swap); C-potri (real and imaginary parts each 0 or +-2^e: 4 shifts + 2 adds); each complex arm also with the conjugate-mirror readout (C-conj-*) |
+| Training | full-precision shadow weights, rounded in the forward pass, gradient passed straight through the rounding; one float scale per tensor |
+| Task | a + b mod 59 and mod 97, as G7; each arm with and without the output-size penalty (0.1) |
+| Seeds | 5 |
+| Metric | steps to 99% test accuracy; bits per weight |
+| Kill criterion | a rounded arm is worth keeping if it reaches 99% within 1.5x its float control's steps on most seeds |
+
 ## 3. Running it
 
 - **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one test per session (G2, then G4 with G6, G5, G3, G1). Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 12-18 T4-hours, so three or four sessions.
@@ -132,6 +145,7 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | G2 holds, G1 fails | Mixing helps when data has clear skills, not on smooth text domains | Build skill-labelled real data (e.g. task mixtures) for G1 |
 | G3 holds | Merging by learned attention-neuron mixes is a cheap way to combine fine-tunes | Test on larger open models and real tasks |
 | G4 holds on modadd and clock, not plain | Matching the block's maths to a task's structure is a real lever | Try complex blocks in models trained on time, date and periodic data |
+| G8 holds for C-conj-potri or C-conj-fairy | Multiplier-free complex weights train as fast as float ones on cyclic tasks | Try the same rounding inside the G5 transformer; measure real speed with a shift/add kernel |
 | G5 holds | A fully complex model is worth it where data is cyclic or positional | Scale up; test mixed real/complex models on real text with dates and times |
 | G6 favours polar or unit | The parametrisation is part of the advantage | Use it in G5's embeddings |
 | Everything fails | The CPU results were small-model effects | Report them as such; the negative results still stand |

@@ -54,11 +54,15 @@ class CBlock(nn.Module):
         return x + s.down(h)
 
 class CNet(nn.Module):
-    def __init__(s, pos, ffn, d=180, layers=4, heads=4, ctx=32):
-        super().__init__(); s.pos = pos; dh = d // heads
+    def __init__(s, pos, ffn, d=180, layers=4, heads=4, ctx=32, readout="head", digit_fourier=False):
+        super().__init__(); s.pos = pos; dh = d // heads; s.readout = readout; s.digit_fourier = digit_fourier
         if pos == "phase":
             s.r = nn.Parameter(torch.randn(256, d) * 0.02 * math.sqrt(2)); s.w = nn.Parameter(torch.randn(256, d) * 0.5); s.t = nn.Parameter(torch.rand(256, d) * 2 * math.pi)
         else: s.E = cparam(256, d, scale=0.02 * math.sqrt(2))
+        if digit_fourier:   # digits 0-9 (bytes 48-57) stored as 10 frequency components around a 10-step clock
+            s.c = cparam(10, d, scale=0.02 * math.sqrt(2)); v = torch.arange(10)
+            s.register_buffer("F10", torch.exp(2j * math.pi * v[:, None] * v[None, :] / 10) / math.sqrt(10), persistent=False)
+        if readout == "conj": s.tau = nn.Parameter(torch.tensor(10.0))   # logit scale for the tied readout
         freqs = 1.0 / (10000 ** (torch.arange(dh) / dh)); ang = torch.arange(ctx)[:, None] * freqs[None]
         s.register_buffer("rot", torch.polar(torch.ones_like(ang), ang), persistent=False)   # (ctx, dh): e^{i pos freq}
         s.blocks = nn.ModuleList([CBlock(d, heads, ffn, rope=(pos == "rope")) for _ in range(layers)]); s.n = CNorm(d); s.head = CLinear(d, 256)
@@ -67,20 +71,26 @@ class CNet(nn.Module):
         if s.pos == "phase":
             p = torch.arange(T, device=idx.device, dtype=torch.float32)[None, :, None]
             x = s.r[idx] * torch.exp(1j * (s.w[idx] * p + s.t[idx]))
-        else: x = s.E[idx]
+        else: x = s.table()[idx]
         for b in s.blocks: x = b(x, s.rot)
-        o = s.head(s.n(x)); return o if full else o.real
+        if s.readout == "conj":   # the output side is the conjugate mirror of the input embedding: rotate back, read the real part
+            o = s.tau * (s.n(x) @ s.table().conj().T) / math.sqrt(s.n.g.numel())
+        else: o = s.head(s.n(x))
+        return o if full else o.real
+    def table(s):
+        if not s.digit_fourier: return s.E
+        return torch.cat([s.E[:48], s.F10 @ s.c, s.E[58:]], 0)
 
 def n_real(m): return sum(p.numel() * (2 if p.is_complex() else 1) for p in m.parameters())
 
-def build(arch, d_real, layers, heads):
+def build(arch, d_real, layers, heads, readout="head", digit_fourier=False):
     if arch.startswith("real-"): return RealNet(arch[5:], d_real, layers, heads)
     _, pos, ffn = arch.split("-"); target = n_real(RealNet("swiglu", d_real, layers, heads))
     best = None
     for d in range(heads * 2, 2 * d_real, heads * 2):       # widest complex width whose real-number count is closest to the target
-        n = n_real(CNet(pos, ffn, d, layers, heads)); best = (abs(n - target), d) if best is None or abs(n - target) < best[0] else best
+        n = n_real(CNet(pos, ffn, d, layers, heads, readout=readout, digit_fourier=digit_fourier)); best = (abs(n - target), d) if best is None or abs(n - target) < best[0] else best
         if n > target: break
-    return CNet(pos, ffn, best[1], layers, heads)
+    return CNet(pos, ffn, best[1], layers, heads, readout=readout, digit_fourier=digit_fourier)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -90,12 +100,16 @@ def main():
     ap.add_argument("--layers", type=int, default=4); ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--steps", type=int, default=20000); ap.add_argument("--batch", type=int, default=256); ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--wd", type=float, default=0.1); ap.add_argument("--eval_every", type=int, default=250); ap.add_argument("--target", type=float, default=0.99)
+    ap.add_argument("--readout", default="head", choices=["head", "conj"], help="complex only: own output layer, or the conjugate of the input embedding (tied)")
+    ap.add_argument("--digit_fourier", type=float, default=0.0, help="complex only: >0 stores digit embeddings as 10 frequencies around a 10-step clock, with this group-sparsity weight")
+    ap.add_argument("--out_pen", type=float, default=0.0, help="any model: penalty on the size of the logits (mean of squares over answer positions)")
     ap.add_argument("--im_pen", type=float, default=0.0, help="complex models only: penalty pushing the imaginary part of every logit to zero (0 = discard it)")
     ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"; torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
-    name = f"g5_{a.task}_{a.arch}{'' if a.im_pen == 0 else f'-impen{a.im_pen}'}_d{a.d}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
+    tag = ("" if a.im_pen == 0 else f"-impen{a.im_pen}") + ("-conj" if a.readout == "conj" else "") + ("" if a.digit_fourier == 0 else f"-dfour{a.digit_fourier}") + ("" if a.out_pen == 0 else f"-outpen{a.out_pen}")
+    name = f"g5_{a.task}_{a.arch}{tag}_d{a.d}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
-    train, test = make_task(a.task, seed=0); model = build(a.arch, a.d, a.layers, a.heads).to(dev)
+    train, test = make_task(a.task, seed=0); model = build(a.arch, a.d, a.layers, a.heads, a.readout, a.digit_fourier > 0).to(dev)
     cfg = vars(a) | {"real_params": n_real(model), "width": getattr(model.blocks[0].n1, "g", None).numel() if a.arch.startswith("cplx") else a.d}
     json.dump(cfg, open(os.path.join(od, "config.json"), "w"), indent=1)
     amp = S.amp(dev) if a.arch.startswith("real") else contextlib.nullcontext()          # complex tensors stay fp32
@@ -105,9 +119,12 @@ def main():
         inp, tgt, m = S.enc_bytes([train[i] for i in rng.integers(0, len(train), a.batch)], dev)
         for g in opt.param_groups: g["lr"] = a.lr * min(1, (s + 1) / 200)
         with amp:
-            if a.im_pen > 0 and a.arch.startswith("cplx"):
-                o = model(inp, full=True); loss = S.masked_loss(o.real, tgt, m) + a.im_pen * ((o.imag ** 2).mean(-1) * m).sum() / m.sum().clamp(min=1)
-            else: loss = S.masked_loss(model(inp).float(), tgt, m)
+            if a.arch.startswith("cplx"):
+                o = model(inp, full=True); lg = o.real; loss = S.masked_loss(lg, tgt, m)
+                if a.im_pen > 0: loss = loss + a.im_pen * ((o.imag ** 2).mean(-1) * m).sum() / m.sum().clamp(min=1)
+                if a.digit_fourier > 0: loss = loss + a.digit_fourier * model.c.abs().pow(2).sum(1).sqrt().sum()
+            else: lg = model(inp).float(); loss = S.masked_loss(lg, tgt, m)
+            if a.out_pen > 0: loss = loss + a.out_pen * ((lg ** 2).mean(-1) * m).sum() / m.sum().clamp(min=1)
         opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
         if (s + 1) % a.eval_every == 0:
             model.eval(); acc = S.accuracy_bytes(model, test, dev, max_new=8); tr = S.accuracy_bytes(model, train[:500], dev, max_new=8); model.train()

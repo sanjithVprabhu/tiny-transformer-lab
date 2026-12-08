@@ -98,6 +98,19 @@ else:
         out.append(f"| {k[0]} | {k[1]} | {k[2]} | {v[0]['real_params']:,} | {[x['hit'] for x in v]} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} |")
     out += ["", "Read: C-conj vs C-same isolates the conjugate; R-four vs R isolates the reparametrisation; R-four-L1 vs R-four isolates the sparsity condition.", ""]
 
+# ---------------- G8 ----------------
+g8 = {}
+for f in glob.glob(f"{R}/g8_*/final.json"):
+    x = load(f); m = re.search(r"_p(\d+)_s", f); g8.setdefault((int(m[1]), x["pen"], x["arm"]), []).append(x)
+out += ["## G8: cheap-arithmetic weights (shift / swap instead of multiply)", ""]
+if not g8: out += ["Not run yet.", ""]
+else:
+    out += ["| p | Output penalty | Arm | Bits per weight | Steps to 99% per seed | Median |", "| --- | --- | --- | --- | --- | --- |"]
+    for k in sorted(g8):
+        v = sorted(g8[k], key=lambda x: x["seed"])
+        out.append(f"| {k[0]} | {k[1]} | {k[2]} | {v[0]['weight_bits']} | {[x['hit'] for x in v]} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} |")
+    out += ["", "Read: each rounded arm against its float control (R-pot, R-tern vs R; C-* vs C; C-conj-* vs C-conj). Kill: a rounded arm is worth keeping if it reaches 99% within 1.5x its control's steps on most seeds.", ""]
+
 # ---------------- G3 ----------------
 out += ["## G3: merging single-skill fine-tunes of a pretrained LM", ""]
 g3dirs = sorted(glob.glob(f"{R}/g3_*_s*"))
