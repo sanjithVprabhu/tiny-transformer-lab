@@ -1,0 +1,9 @@
+{
+ "param": "polar",
+ "hit": 2000,
+ "final_test_acc": 0.9971278309822083,
+ "steps_run": 2000,
+ "sec": 15.3,
+ "mag_cv": 0.4864620268344879,
+ "frac_mag_below_10pct": 0.04067796468734741
+}

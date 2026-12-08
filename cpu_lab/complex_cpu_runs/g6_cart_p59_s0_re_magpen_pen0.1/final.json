@@ -1,0 +1,11 @@
+{
+ "param": "cart",
+ "readout": "re_magpen",
+ "imag_share_of_output_power": 0.4699997305870056,
+ "hit": 600,
+ "final_test_acc": 0.9990426301956177,
+ "steps_run": 600,
+ "sec": 4.7,
+ "mag_cv": 0.40188106894493103,
+ "frac_mag_below_10pct": 0.005649717524647713
+}

@@ -1,0 +1,11 @@
+{
+ "param": "cart",
+ "readout": "abs",
+ "imag_share_of_output_power": 0.4982357323169708,
+ "hit": null,
+ "final_test_acc": 0.003350885584950447,
+ "steps_run": 20000,
+ "sec": 141.3,
+ "mag_cv": 0.25032663345336914,
+ "frac_mag_below_10pct": 0.0003766478330362588
+}

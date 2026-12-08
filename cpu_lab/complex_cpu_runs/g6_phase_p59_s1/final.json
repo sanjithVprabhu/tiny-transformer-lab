@@ -1,0 +1,9 @@
+{
+ "param": "phase",
+ "hit": 4700,
+ "final_test_acc": 0.9937769174575806,
+ "steps_run": 4700,
+ "sec": 34.0,
+ "mag_cv": 1.0237891956421663e-07,
+ "frac_mag_below_10pct": 0.0
+}

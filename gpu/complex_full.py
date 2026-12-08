@@ -62,14 +62,14 @@ class CNet(nn.Module):
         freqs = 1.0 / (10000 ** (torch.arange(dh) / dh)); ang = torch.arange(ctx)[:, None] * freqs[None]
         s.register_buffer("rot", torch.polar(torch.ones_like(ang), ang), persistent=False)   # (ctx, dh): e^{i pos freq}
         s.blocks = nn.ModuleList([CBlock(d, heads, ffn, rope=(pos == "rope")) for _ in range(layers)]); s.n = CNorm(d); s.head = CLinear(d, 256)
-    def forward(s, idx):
+    def forward(s, idx, full=False):
         T = idx.shape[1]
         if s.pos == "phase":
             p = torch.arange(T, device=idx.device, dtype=torch.float32)[None, :, None]
             x = s.r[idx] * torch.exp(1j * (s.w[idx] * p + s.t[idx]))
         else: x = s.E[idx]
         for b in s.blocks: x = b(x, s.rot)
-        return s.head(s.n(x)).real
+        o = s.head(s.n(x)); return o if full else o.real
 
 def n_real(m): return sum(p.numel() * (2 if p.is_complex() else 1) for p in m.parameters())
 
@@ -90,9 +90,10 @@ def main():
     ap.add_argument("--layers", type=int, default=4); ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--steps", type=int, default=20000); ap.add_argument("--batch", type=int, default=256); ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--wd", type=float, default=0.1); ap.add_argument("--eval_every", type=int, default=250); ap.add_argument("--target", type=float, default=0.99)
+    ap.add_argument("--im_pen", type=float, default=0.0, help="complex models only: penalty pushing the imaginary part of every logit to zero (0 = discard it)")
     ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"; torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
-    name = f"g5_{a.task}_{a.arch}_d{a.d}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
+    name = f"g5_{a.task}_{a.arch}{'' if a.im_pen == 0 else f'-impen{a.im_pen}'}_d{a.d}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
     train, test = make_task(a.task, seed=0); model = build(a.arch, a.d, a.layers, a.heads).to(dev)
     cfg = vars(a) | {"real_params": n_real(model), "width": getattr(model.blocks[0].n1, "g", None).numel() if a.arch.startswith("cplx") else a.d}
@@ -103,7 +104,10 @@ def main():
     for s in range(a.steps):
         inp, tgt, m = S.enc_bytes([train[i] for i in rng.integers(0, len(train), a.batch)], dev)
         for g in opt.param_groups: g["lr"] = a.lr * min(1, (s + 1) / 200)
-        with amp: loss = S.masked_loss(model(inp).float(), tgt, m)
+        with amp:
+            if a.im_pen > 0 and a.arch.startswith("cplx"):
+                o = model(inp, full=True); loss = S.masked_loss(o.real, tgt, m) + a.im_pen * ((o.imag ** 2).mean(-1) * m).sum() / m.sum().clamp(min=1)
+            else: loss = S.masked_loss(model(inp).float(), tgt, m)
         opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
         if (s + 1) % a.eval_every == 0:
             model.eval(); acc = S.accuracy_bytes(model, test, dev, max_new=8); tr = S.accuracy_bytes(model, train[:500], dev, max_new=8); model.train()

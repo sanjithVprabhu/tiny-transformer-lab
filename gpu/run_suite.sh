@@ -33,9 +33,13 @@ for T in $TESTS; do case $T in
     for f in $G4FFN; do run "g4_modadd_${f}_wd1_s0" python complex_cyclic.py --task modadd --ffn $f --wd 1.0 --seed 0; done; wait ;;
   G5)  # fully complex transformer (complex from embedding to last layer, real logits) vs a parameter-matched real one
     for t in $G5TASKS; do for ar in $G5ARCH; do for s in $SEEDS; do
-      run "g5_${t}_${ar}_s$s" python complex_full.py --task $t --arch $ar --d $G5D --seed $s; done; done; done; wait ;;
+      run "g5_${t}_${ar}_s$s" python complex_full.py --task $t --arch $ar --d $G5D --seed $s; done; done
+      for s in $SEEDS; do run "g5_${t}_impen_s$s" python complex_full.py --task $t --arch cplx-rope-cmul --im_pen 1.0 --d $G5D --seed $s; done; done; wait ;;
   G6)  # how the complex embedding is parametrised: Cartesian, polar, magnitude + direction, phase only (tiny; minutes)
-    for p in cart polar unit phase; do for s in 0 1 2 3 4; do run "g6_${p}_s$s" python polar_param.py --param $p --seed $s; done; done; wait ;;
+    for p in cart polar unit phase real; do for s in 0 1 2 3 4; do run "g6_${p}_s$s" python polar_param.py --param $p --seed $s; done; done
+    # the 'imaginary part of the output must be zero' condition, its magnitude-penalty control, and the same control on the real network
+    for p in cart unit; do for s in 0 1 2 3 4; do run "g6_${p}_impen_s$s" python polar_param.py --param $p --readout re_pen --seed $s; done; done
+    for p in cart real; do for l in 0.1 1; do for s in 0 1 2 3 4; do run "g6_${p}_mag${l}_s$s" python polar_param.py --param $p --readout re_magpen --pen $l --seed $s; done; done; done; wait ;;
   G3)  # merging single-skill fine-tunes of a real pretrained LM (one GPU at a time: stages depend on each other)
     for s in 0 1; do python merge_lm.py --stage finetune --model $LM --seed $s > logs/g3_finetune_s$s.log 2>&1; done
     python merge_lm.py --stage merges --model $LM --seed 0 > logs/g3_merges.log 2>&1

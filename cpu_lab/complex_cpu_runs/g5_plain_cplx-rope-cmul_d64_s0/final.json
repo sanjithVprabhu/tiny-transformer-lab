@@ -1,0 +1,7 @@
+{
+ "hit": 2000,
+ "final_test_acc": 0.997,
+ "real_params": 117640,
+ "steps_run": 2000,
+ "sec": 266.1
+}

@@ -1,0 +1,11 @@
+{
+ "param": "real",
+ "readout": "re",
+ "imag_share_of_output_power": 0.0,
+ "hit": 3500,
+ "final_test_acc": 0.9904260635375977,
+ "steps_run": 3500,
+ "sec": 12.7,
+ "mag_cv": 0.4648475646972656,
+ "frac_mag_below_10pct": 0.03654661029577255
+}

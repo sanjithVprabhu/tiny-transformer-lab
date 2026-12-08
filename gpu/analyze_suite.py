@@ -57,14 +57,14 @@ else:
 # ---------------- G5 ----------------
 g5 = {}
 for f in glob.glob(f"{R}/g5_*/final.json"):
-    m = re.match(r".*/g5_(\w+?)_((?:real|cplx)-[\w-]+?)_d(\d+)_s(\d+)/final.json", f)
+    m = re.match(r".*/g5_(\w+?)_((?:real|cplx)-[\w.-]+?)_d(\d+)_s(\d+)/final.json", f)
     if m: g5[(m[1], m[2], int(m[3]), int(m[4]))] = load(f)
 out += ["## G5: fully complex transformer vs parameter-matched real", ""]
 if not g5: out += ["Not run yet.", ""]
 else:
     out += ["| Task | Width (real baseline) | Architecture | Real params | Steps to target per seed | Median steps | Median seconds |", "| --- | --- | --- | --- | --- | --- | --- |"]
     for (t, d) in sorted({(k[0], k[2]) for k in g5}):
-        for ar in ("real-gelu", "real-swiglu", "cplx-rope-cmul", "cplx-phase-cmul", "cplx-rope-split"):
+        for ar in sorted({k[1] for k in g5 if k[0] == t and k[2] == d}, key=lambda x: (not x.startswith("real"), x)):
             v = [g5[k] for k in sorted(g5) if k[0] == t and k[1] == ar and k[2] == d]
             if v:
                 hs = [x["hit"] if x["hit"] else f"none ({x['final_test_acc']:.2f})" for x in v]
@@ -76,10 +76,13 @@ g6 = [load(f) for f in sorted(glob.glob(f"{R}/g6_*/final.json"))]
 out += ["## G6: parametrising the complex embedding", ""]
 if not g6: out += ["Not run yet.", ""]
 else:
-    out += ["| Parametrisation | Steps to 99% per seed | Median | Magnitude spread (cv) | Share of near-zero magnitudes |", "| --- | --- | --- | --- | --- |"]
-    for p in ("cart", "polar", "unit", "phase"):
-        v = [x for x in g6 if x["param"] == p]
-        if v: out.append(f"| {p} | {[x['hit'] for x in v]} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} | {np.mean([x['mag_cv'] for x in v]):.2f} | {np.mean([x['frac_mag_below_10pct'] for x in v]):.3f} |")
+    out += ["| Parametrisation, readout and penalty | Steps to 99% per seed | Median | Magnitude spread (cv) | Share of near-zero magnitudes |", "| --- | --- | --- | --- | --- |"]
+    groups = {}
+    for f in sorted(glob.glob(f"{R}/g6_*/final.json")):
+        x = load(f); pen = re.search(r"_pen([\d.]+)", f); groups.setdefault((x["param"], x.get("readout", "re"), float(pen[1]) if pen else 1.0), []).append(x)
+    for (p, rd, pen), v in sorted(groups.items()):
+        lab = p + ("" if rd == "re" else f", {rd} {pen}")
+        out.append(f"| {lab} | {[x['hit'] for x in v]} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} | {np.mean([x['mag_cv'] for x in v]):.2f} | {np.mean([x['frac_mag_below_10pct'] for x in v]):.3f} |")
     out.append("")
 
 # ---------------- G3 ----------------

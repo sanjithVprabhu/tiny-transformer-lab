@@ -1,0 +1,17 @@
+{
+ "task": "weekday",
+ "arch": "real-swiglu",
+ "seed": 1,
+ "d": 64,
+ "layers": 2,
+ "heads": 4,
+ "steps": 6000,
+ "batch": 256,
+ "lr": 0.001,
+ "wd": 0.1,
+ "eval_every": 250,
+ "target": 0.99,
+ "out": "/tmp/g5",
+ "real_params": 133504,
+ "width": 64
+}

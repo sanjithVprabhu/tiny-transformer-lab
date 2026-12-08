@@ -1,0 +1,11 @@
+{
+ "param": "real",
+ "readout": "re_magpen",
+ "imag_share_of_output_power": 0.0,
+ "hit": 800,
+ "final_test_acc": 0.9961704015731812,
+ "steps_run": 800,
+ "sec": 3.2,
+ "mag_cv": 0.5454269051551819,
+ "frac_mag_below_10pct": 0.048463981598615646
+}
