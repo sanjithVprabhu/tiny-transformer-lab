@@ -1,0 +1,146 @@
+{
+ "all_700": {
+  "add": 1.0,
+  "add3": 0.975,
+  "reverse": 1.0,
+  "sort": 1.0,
+  "digitsum": 0.975,
+  "affine": 1.0,
+  "swap": 1.0
+ },
+ "add_700": {
+  "add": 1.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "add3_700": {
+  "add": 0.0,
+  "add3": 0.95,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "reverse_700": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 1.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "sort_700": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 1.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "digitsum_700": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 1.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "affine_700": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 1.0,
+  "swap": 0.0
+ },
+ "swap_700": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 1.0
+ },
+ "all_701": {
+  "add": 1.0,
+  "add3": 0.975,
+  "reverse": 1.0,
+  "sort": 1.0,
+  "digitsum": 0.95,
+  "affine": 1.0,
+  "swap": 1.0
+ },
+ "add_701": {
+  "add": 1.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "add3_701": {
+  "add": 0.0,
+  "add3": 1.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "reverse_701": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 1.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "sort_701": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 1.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "digitsum_701": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 1.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "affine_701": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 1.0,
+  "swap": 0.0
+ },
+ "swap_701": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 1.0
+ }
+}

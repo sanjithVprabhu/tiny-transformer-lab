@@ -1,0 +1,116 @@
+{
+ "base": {
+  "hits": [
+   300,
+   450,
+   300,
+   375,
+   325
+  ],
+  "final_acc": [
+   0.975,
+   0.95,
+   0.925,
+   0.965,
+   0.96
+  ],
+  "units_per_step": 3,
+  "median_steps": 325.0,
+  "median_compute": 975.0
+ },
+ "lazy2": {
+  "hits": [
+   550,
+   null,
+   450,
+   400,
+   450
+  ],
+  "final_acc": [
+   0.97,
+   0.14,
+   0.94,
+   0.945,
+   0.975
+  ],
+  "units_per_step": 1.5,
+  "median_steps": 450.0,
+  "median_compute": 675.0
+ },
+ "lazy4": {
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "final_acc": [
+   0.075,
+   0.07,
+   0.085,
+   0.11,
+   0.095
+  ],
+  "units_per_step": 0.75,
+  "median_steps": 999.0,
+  "median_compute": 1000000000.0
+ },
+ "bit1": {
+  "hits": [
+   400,
+   600,
+   450,
+   500,
+   null
+  ],
+  "final_acc": [
+   0.91,
+   0.915,
+   0.915,
+   0.92,
+   0.135
+  ],
+  "units_per_step": 3,
+  "median_steps": 500.0,
+  "median_compute": 1500.0
+ },
+ "bit4": {
+  "hits": [
+   425,
+   null,
+   400,
+   525,
+   null
+  ],
+  "final_acc": [
+   0.925,
+   0.51,
+   0.965,
+   0.955,
+   0.12
+  ],
+  "units_per_step": 3,
+  "median_steps": 525.0,
+  "median_compute": 1575.0
+ },
+ "sparse30": {
+  "hits": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "final_acc": [
+   0.14,
+   0.095,
+   0.11,
+   0.135,
+   0.115
+  ],
+  "units_per_step": 1.6,
+  "median_steps": 999.0,
+  "median_compute": 1000000000.0
+ }
+}
