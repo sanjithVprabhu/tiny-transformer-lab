@@ -1,0 +1,218 @@
+{
+ "all_702": {
+  "add": 1.0,
+  "add3": 0.975,
+  "reverse": 1.0,
+  "sort": 1.0,
+  "digitsum": 0.925,
+  "affine": 1.0,
+  "swap": 1.0
+ },
+ "add_702": {
+  "add": 1.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "add3_702": {
+  "add": 0.0,
+  "add3": 0.95,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "reverse_702": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 1.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "sort_702": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 1.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "digitsum_702": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 1.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "affine_702": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 1.0,
+  "swap": 0.0
+ },
+ "swap_702": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 1.0
+ },
+ "all_703": {
+  "add": 1.0,
+  "add3": 0.925,
+  "reverse": 1.0,
+  "sort": 1.0,
+  "digitsum": 0.95,
+  "affine": 1.0,
+  "swap": 1.0
+ },
+ "add_703": {
+  "add": 1.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "add3_703": {
+  "add": 0.0,
+  "add3": 0.975,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "reverse_703": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 1.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "sort_703": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 1.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "digitsum_703": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 1.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "affine_703": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 1.0,
+  "swap": 0.0
+ },
+ "swap_703": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 1.0
+ },
+ "all_704": {
+  "add": 1.0,
+  "add3": 0.95,
+  "reverse": 1.0,
+  "sort": 1.0,
+  "digitsum": 0.975,
+  "affine": 1.0,
+  "swap": 1.0
+ },
+ "add_704": {
+  "add": 1.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "add3_704": {
+  "add": 0.0,
+  "add3": 0.975,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "reverse_704": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 1.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "sort_704": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 1.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "digitsum_704": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 1.0,
+  "affine": 0.0,
+  "swap": 0.0
+ },
+ "affine_704": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 1.0,
+  "swap": 0.0
+ },
+ "swap_704": {
+  "add": 0.0,
+  "add3": 0.0,
+  "reverse": 0.0,
+  "sort": 0.0,
+  "digitsum": 0.0,
+  "affine": 0.0,
+  "swap": 1.0
+ }
+}

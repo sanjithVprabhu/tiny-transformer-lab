@@ -23,9 +23,9 @@ def job(name, seed):
     P = B.load(fn); return name, seed, {f: X.acc(P, f) for f in X.REAL}
 
 if __name__ == "__main__":
-    os.makedirs("skills", exist_ok=True); seeds = [700, 701]
+    os.makedirs("skills", exist_ok=True); seeds = [int(x) for x in sys.argv[1].split(",")] if len(sys.argv) > 1 else [700, 701]
     jobs = [(n, s) for s in seeds for n in ["all"] + X.REAL]
     with Pool(2) as p: res = p.starmap(job, jobs)
     out = {f"{n}_{s}": a for n, s, a in res}
     for k, v in out.items(): print(k, v, flush=True)
-    json.dump(out, open("skills_acc.json", "w"), indent=1)
+    json.dump(out, open("skills_acc.json" if len(sys.argv) < 2 else f"skills_acc_{sys.argv[1]}.json", "w"), indent=1)

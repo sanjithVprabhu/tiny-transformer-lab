@@ -35,10 +35,12 @@ def run(gran, seed, steps=2000, lr=0.02, every=100):
         if (t + 1) % every == 0:
             P = build(); a = {f: X.acc(P, f) for f in S}; curve.append((t + 1, round(float(L), 3), a))
             if hit is None and min(a.values()) >= 0.9: hit = t + 1; break
+    np.savez(f"skills/coef_{gran + ('-random' if rand else '')}_{seed}.npz", **{k: v for k, v in C.items()})
     return gran + ("-random" if rand else ""), seed, ncoef, hit, curve
 
 if __name__ == "__main__":
     grans = sys.argv[1].split("|") if len(sys.argv) > 1 else ["tensor", "row"]
-    with Pool(2) as p: res = p.starmap(run, [(g, s) for g in grans for s in (700, 701)])
+    seeds = [int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [700, 701]
+    with Pool(2) as p: res = p.starmap(run, [(g, s) for g in grans for s in seeds])
     for r in res: print(r[0], r[1], "coefficients", r[2], "hit", r[3], "final", r[4][-1], flush=True)
-    json.dump(res, open("exp_coef.json" if len(sys.argv) < 2 else "exp_coef_" + sys.argv[1].replace("|", "_") + ".json", "w"), indent=1)
+    json.dump(res, open("exp_coef.json" if len(sys.argv) < 2 else "exp_coef_" + sys.argv[1].replace("|", "_") + ("_" + sys.argv[2].replace(",", "-") if len(sys.argv) > 2 else "") + ".json", "w"), indent=1)

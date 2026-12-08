@@ -33,3 +33,8 @@ Bigger model (168k params), 7 skills, one all-skill model and 7 single-skill mod
 ## Complex numbers (`exp_complex*.py`, `exp_cglu.py`)
 - a+b mod 59, steps to 99% test: real GELU ~9000, real x^2 3500-5600, complex z^2 1200-2000 (also with 40% fewer parameters), real weights with the paired complex-square activation 1900-2000, complex with split activation no help. Complex z^2 embeddings rotate one way only (93-99% of each frequency's power).
 - A complex-multiply feed-forward block inside the transformer on worked addition: no difference (median 450 / 475 / 475 steps; no better with 300 training problems).
+
+## Routing check, 5 seeds (`an_route.py`)
+- Per-neuron search: all 7 skills >= 90% at 1300-1500 steps on all 5 seeds. Worst skill after 2000 steps: attention-only median 0.83, MLP-only 0.73, random directions ~0.53.
+- Neurons are blends, not one-skill units: selectivity ~0.30 in attention, MLP and the random control alike.
+- Knock-outs: removing one skill's attention contribution drops that skill ~0.93 and the others ~0.64 (shared); its MLP contribution drops it ~0.73 and the others ~0.35 (more skill-specific). Attention is shared reading machinery built from every skill's pieces; MLP is where skills are more separate.
