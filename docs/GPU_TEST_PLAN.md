@@ -9,7 +9,7 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | # | Hypothesis | CPU result | GPU test? | Why |
 | --- | --- | --- | --- | --- |
 | H9 | Feeding the skills/flavours not yet learned saves steps | Held: 26% fewer steps, 5/5 seeds; gone on real text | **Yes: G2 and G1** | The strongest result; needs scale and real text |
-| H18 | Complex numbers help training | Held on mod-59 (about 3x); none in the transformer on worked addition | **Yes: G4** | Untested middle ground: transformers on cyclic tasks |
+| H18 | Complex numbers help training | Held on mod-59 (about 3x); none in the transformer on worked addition | **Yes: G4, G5, G6** | Untested middle ground: transformers on cyclic tasks (G4: complex block; G5: complex end to end; G6: how to parametrise) |
 | H17 | All-skill models can be built from single-skill models | Per-neuron mixing works 5/5; attention holds a shared reader | **Yes: G3** | Only matters if it holds on a real pretrained LM |
 | H11 | RL/bandit control of training | Failed (0/5) | Inside G2 only (the `hedge` arm, as a negative control) | Cheap to include; not a test of its own |
 | H10 | Predict a task's direction without training | Works on regular families only | Later (optional) | Needs a family of many related fine-tunes; design after G3 |
@@ -79,9 +79,35 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Metric | steps until test accuracy reaches 99% (checked every 250 steps) |
 | Kill criterion | cglu needs at most 0.67x gelu's steps on modadd or clock, and shows no gain on plain addition |
 
+### G5: a fully complex transformer (`complex_full.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Does a transformer that is complex from the embedding to the last layer (real logits only) learn cyclic tasks faster than a real transformer with the same number of real parameters, and break even on non-cyclic ones? |
+| Prior work | Complex word embeddings with position in the phase (Wang et al., ICLR 2020); complex transformer building blocks (Eilers & Jiang 2023: on par); complex LLMs (iFairy 2025); complex-attention transformers (ComplexFormer 2025, Phase-Coherent Transformer 2026). None isolates cyclic vs non-cyclic structure under parameter matching. |
+| Architectures | real-swiglu and real-gelu (standard GPT, learned positions); cplx-rope-cmul (complex RoPE, complex-multiply feed-forward); cplx-phase-cmul (Wang-style phase positions); cplx-rope-split (control: activation never mixes real and imaginary parts) |
+| Complex blocks | complex RMSNorm; attention scores Re(q . conj k), real softmax, complex values; logits = Re(W h) |
+| Matching | complex width chosen so the count of real numbers is within a few percent of real-swiglu (slightly below it, which is conservative against the complex model) |
+| Tasks | modadd (a+b mod 97), weekday, clock (full only), plain 3-digit addition (control) |
+| Training | width 256 real (colab) / 384 (full), 4 layers, 4 heads; AdamW 1e-3, weight decay 0.1, batch 256, up to 20,000 steps; complex models run in fp32 |
+| Seeds | 3 (colab) / 5 (full) |
+| Metric | steps until test accuracy reaches 99% (every 250 steps); wall time too, since a complex step costs about 2x |
+| Kill criterion | best complex model needs at most 0.67x real-swiglu's steps on the cyclic tasks and at most 1.25x on plain addition |
+
+### G6: parametrising the complex embedding (`polar_param.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Does writing embeddings as r e^{i theta} (polar), as a magnitude plus a direction, or as a pure phase learn faster than a + ib? |
+| Network | the CPU study's complex z^2 network on a + b mod 59 (where complex beat real about 3x) |
+| Arms | cart, polar, unit (r times a unit direction: no wrap-around), phase (e^{i theta} only) |
+| Seeds | 5; up to 20,000 full-batch steps; runs in minutes on any GPU or CPU |
+| Metric | steps until 99% test; magnitude spread and share of near-zero magnitudes (polar's weak point) |
+| Kill criterion | a parametrisation is worth keeping if it is faster than cart on most seeds |
+
 ## 3. Running it
 
-- **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one test per session (G2, then G4, G3, G1). Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 12-18 T4-hours, so three or four sessions.
+- **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one test per session (G2, then G4 with G6, G5, G3, G1). Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 12-18 T4-hours, so three or four sessions.
 - **Kaggle (free, about 30 GPU-hours a week, 2x T4):** same commands; set `GPUS="0 1"` to use both GPUs for G1, G2 and G4.
 - **A rented or lab GPU:** `bash run_suite.sh "G2 G4 G3 G1" full`.
 - Time estimates are rough; the first runs' logs give the real speed. `logs/` has one log per run.
@@ -94,4 +120,6 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | G2 holds, G1 fails | Mixing helps when data has clear skills, not on smooth text domains | Build skill-labelled real data (e.g. task mixtures) for G1 |
 | G3 holds | Merging by learned attention-neuron mixes is a cheap way to combine fine-tunes | Test on larger open models and real tasks |
 | G4 holds on modadd and clock, not plain | Matching the block's maths to a task's structure is a real lever | Try complex blocks in models trained on time, date and periodic data |
+| G5 holds | A fully complex model is worth it where data is cyclic or positional | Scale up; test mixed real/complex models on real text with dates and times |
+| G6 favours polar or unit | The parametrisation is part of the advantage | Use it in G5's embeddings |
 | Everything fails | The CPU results were small-model effects | Report them as such; the negative results still stand |

@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Run the GPU test suite (docs/GPU_TEST_PLAN.md).   Usage:  bash run_suite.sh [TESTS] [PROFILE]
-#   TESTS   : any of G1 G2 G3 G4, space-separated in quotes (default: "G2 G4 G3 G1", cheapest first)
+#   TESTS   : any of G1 G2 G3 G4 G5 G6, space-separated in quotes (default: "G2 G4 G5 G6 G3 G1")
 #   PROFILE : colab  -> one free T4 (Colab / Kaggle): small models, 3 seeds          (about 20-30 GPU-hours in total)
 #             full   -> a bigger GPU or several: larger models, 5 seeds              (about 3-5x that)
 # Every run writes results/<run>/final.json and is skipped if that file exists, so a disconnected session simply resumes.
 # Several GPUs: GPUS="0 1 2 3" bash run_suite.sh   (runs are spread across them).
 set -uo pipefail
-TESTS=${1:-"G2 G4 G3 G1"}; PROFILE=${2:-colab}; GPUS=${GPUS:-0}; read -ra G <<< "$GPUS"
+TESTS=${1:-"G2 G4 G5 G6 G3 G1"}; PROFILE=${2:-colab}; GPUS=${GPUS:-0}; read -ra G <<< "$GPUS"
 mkdir -p results logs
 if [ "$PROFILE" = "full" ]; then SEEDS="0 1 2 3 4"; G2SIZE=medium; G1SIZE=medium; G1STEPS=20000; G4TASKS="modadd clock weekday plain"; G4FFN="gelu swiglu bilinear cglu"; LM=gpt2-medium
-else                            SEEDS="0 1 2";     G2SIZE=small;  G1SIZE=small;  G1STEPS=5000;  G4TASKS="modadd clock plain";        G4FFN="gelu bilinear cglu";        LM=gpt2; fi
+  G5TASKS="modadd clock weekday plain"; G5ARCH="real-gelu real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split"; G5D=384
+else                            SEEDS="0 1 2";     G2SIZE=small;  G1SIZE=small;  G1STEPS=5000;  G4TASKS="modadd clock plain";        G4FFN="gelu bilinear cglu";        LM=gpt2
+  G5TASKS="modadd weekday plain"; G5ARCH="real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split"; G5D=256; fi
 
 i=0
 run() {   # run <logname> <command...> : one job per GPU at a time
@@ -29,6 +31,11 @@ for T in $TESTS; do case $T in
     for t in $G4TASKS; do for f in $G4FFN; do for s in $SEEDS; do
       run "g4_${t}_${f}_s$s" python complex_cyclic.py --task $t --ffn $f --seed $s; done; done; done
     for f in $G4FFN; do run "g4_modadd_${f}_wd1_s0" python complex_cyclic.py --task modadd --ffn $f --wd 1.0 --seed 0; done; wait ;;
+  G5)  # fully complex transformer (complex from embedding to last layer, real logits) vs a parameter-matched real one
+    for t in $G5TASKS; do for ar in $G5ARCH; do for s in $SEEDS; do
+      run "g5_${t}_${ar}_s$s" python complex_full.py --task $t --arch $ar --d $G5D --seed $s; done; done; done; wait ;;
+  G6)  # how the complex embedding is parametrised: Cartesian, polar, magnitude + direction, phase only (tiny; minutes)
+    for p in cart polar unit phase; do for s in 0 1 2 3 4; do run "g6_${p}_s$s" python polar_param.py --param $p --seed $s; done; done; wait ;;
   G3)  # merging single-skill fine-tunes of a real pretrained LM (one GPU at a time: stages depend on each other)
     for s in 0 1; do python merge_lm.py --stage finetune --model $LM --seed $s > logs/g3_finetune_s$s.log 2>&1; done
     python merge_lm.py --stage merges --model $LM --seed 0 > logs/g3_merges.log 2>&1
