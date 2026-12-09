@@ -101,14 +101,14 @@ class CNet(nn.Module):
 
 def n_real(m): return sum(p.numel() * (2 if p.is_complex() else 1) for p in m.parameters())
 
-def build(arch, d_real, layers, heads, readout="head", digit_fourier=False):
-    if arch.startswith("real-"): return RealNet(arch[5:], d_real, layers, heads)
-    _, pos, ffn = arch.split("-"); target = n_real(RealNet("swiglu", d_real, layers, heads))
+def build(arch, d_real, layers, heads, readout="head", digit_fourier=False, ctx=32):
+    if arch.startswith("real-"): return RealNet(arch[5:], d_real, layers, heads, ctx=ctx)
+    _, pos, ffn = arch.split("-"); target = n_real(RealNet("swiglu", d_real, layers, heads, ctx=ctx))
     best = None
     for d in range(heads * 2, 2 * d_real, heads * 2):       # widest complex width whose real-number count is closest to the target
-        n = n_real(CNet(pos, ffn, d, layers, heads, readout=readout, digit_fourier=digit_fourier)); best = (abs(n - target), d) if best is None or abs(n - target) < best[0] else best
+        n = n_real(CNet(pos, ffn, d, layers, heads, ctx=ctx, readout=readout, digit_fourier=digit_fourier)); best = (abs(n - target), d) if best is None or abs(n - target) < best[0] else best
         if n > target: break
-    return CNet(pos, ffn, best[1], layers, heads, readout=readout, digit_fourier=digit_fourier)
+    return CNet(pos, ffn, best[1], layers, heads, ctx=ctx, readout=readout, digit_fourier=digit_fourier)
 
 def main():
     ap = argparse.ArgumentParser()

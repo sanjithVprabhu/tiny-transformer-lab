@@ -10,12 +10,12 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | --- | --- | --- | --- | --- |
 | H9 | Feeding the skills/flavours not yet learned saves steps | Held: 26% fewer steps, 5/5 seeds; gone on real text | **Yes: G2 and G1** | The strongest result; needs scale and real text |
 | H18 | Complex numbers help training | Held on mod-59 (about 3x); none in the transformer on worked addition | **Yes: G4, G5, G6** | Untested middle ground: transformers on cyclic tasks (G4: complex block; G5: complex end to end; G6: how to parametrise) |
-| H19 | Weights a chip multiplies for free (shift / swap) train as fast as float | Small net: complex yes, real power-of-two 3x slower. Transformer: shift-only complex as fast or faster than every float model on mod-97 (1000-1250 steps to 95%), but ~1.4x slower than real on plain addition; 2-bit complex beats ternary on mod-97, ties on plain | **Yes: G8, G9** | Rotation-task result is clear; the general (non-rotation) claim needs scale, as in iFairy |
+| H19 | Weights a chip multiplies for free (shift / swap) train as fast as float | Small net: complex yes, real power-of-two 3x slower. Transformer: shift-only complex as fast or faster than every float model on mod-97 (1000-1250 steps to 95%), but ~1.4x slower than real on plain addition; 2-bit complex beats ternary on mod-97, ties on plain | **Yes: G8, G9** | Rotation-task result is clear; the general claim is tested on real text in G10 |
 | H17 | All-skill models can be built from single-skill models | Per-neuron mixing works 5/5; attention holds a shared reader | **Yes: G3** | Only matters if it holds on a real pretrained LM |
 | H11 | RL/bandit control of training | Failed (0/5) | Inside G2 only (the `hedge` arm, as a negative control) | Cheap to include; not a test of its own |
 | H10 | Predict a task's direction without training | Works on regular families only | Later (optional) | Needs a family of many related fine-tunes; design after G3 |
 | H3, H4 | Shadow on a few axes; small information budget | True in hindsight; axes not findable early | No | Needs a new idea for finding axes early, not more compute |
-| H1, H2, H8 | Normal modes; connected solution families; saddle plateau | Explained / confirmed | No | Understanding, not a speed-up; G3 re-checks connectivity for free |
+| H1, H2, H8 | Normal modes; connected solution families; saddle plateau | Explained / confirmed | **Measured: G11** | Understanding, not a speed-up: curvature over training and a slice of the surface; G3 re-checks connectivity for free |
 | H5 | The network is basically linear | Refuted | No | |
 | H6 | One-block extrapolation | Refuted | No | |
 | H7 | Butterfly amplification | Refuted | No | |
@@ -143,11 +143,47 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Kill criterion | a rounded complex model is worth keeping if it reaches 95% within 1.5x of its float control on most seeds, and on plain addition within 1.5x of real-swiglu; the 2-bit comparison is fairy2 against real tern (blocks scope) |
 | CPU result (d 64, 2 layers) | modadd, steps to 95%: shift-only complex (blocks) 1000/1000/1250 vs complex float 750/2250/2250, real float 1500-2750, real pot 1250-2250, real ternary 2750-3500 (never 99%). plain: shift-only complex 1500-1750 vs real float 750-1750 and real pot (blocks) 1000-1250. 2-bit: fairy2 beats ternary on modadd (1500 vs 3250 to 95%), ties on plain. Rounding the embeddings and head too breaks {+-1,+-i} (51-88%). Weekday: no model passes |
 
+### G10: cheap weights on real text (`text_cheap.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | The iFairy question at small scale: on real text, does a 2-bit complex model beat a ternary real one, and does shift-only complex beat power-of-two real? |
+| Model | byte-level transformer (vocab 256) from G5; colab d 256, 4 layers, context 128, 5000 steps; full d 384, 6 layers, context 256, 20000 steps; complex width matched by parameter count |
+| Arms | real float; real ternary (BitNet-style); real power-of-two; complex float; complex {+-1,+-i} with iFairy's two scales; complex shift-only (parts each 0 or +-2^e). Block weights rounded; embeddings and output head stay float |
+| Data | prose + code + maths from `prepare_data.py` (real data from Hugging Face, or `--local`) |
+| Seeds | 3 (colab), 5 (full) |
+| Metric | validation bits per byte per domain, every 250 steps |
+| Kill criterion | the complex cheap arm is worth pursuing if its mean bits per byte beats its real rival (fairy2 vs ternary, potri vs power-of-two) on every seed |
+
+### G11: loss-surface shape (`landscape.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | What does the valley look like, and is it shaped differently for rounded complex weights on a rotation task vs plain addition? |
+| Measures | every 250 steps: steepest curvature (top Hessian eigenvalue by power iteration), total curvature (Hutchinson trace), their ratio, gradient length, test accuracy; at the end a 15 x 15 slice of the surface around the final weights, through the rounded forward pass |
+| Arms | real float, real power-of-two, complex float, complex shift-only; tasks mod-97 and plain addition |
+| Seeds | 3 |
+| Use | descriptive (no kill criterion): read curvature against the plateau and the click, and compare valley width across arms |
+
 ## 3. Running it
 
-- **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one test per session (G2, then G4 with G6, G5, G3, G1). Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 12-18 T4-hours, so three or four sessions.
+### Run order for free Colab (most decision-changing first)
+
+| Order | Notebook cell / command | What it decides | Approx. T4 time |
+| --- | --- | --- | --- |
+| 1 | `G2` | Does skill-aware data mixing still save steps at 100x the model size? (strongest result so far) | 3-5 h |
+| 2 | `G9 G10` | Do cheap complex weights hold in a bigger transformer, and on real text against ternary real (the iFairy question)? | 6-9 h |
+| 3 | `G1` | Does mixing help on real text once the plateau-aware rule and a reference model are used? | 4-6 h |
+| 4 | `G4 G5 G6 G7 G8` | Complex-number results at GPU size (mostly confirmatory) | 5-8 h |
+| 5 | `G11` | Loss-surface shape: understanding, not a speed-up | 2-4 h |
+| 6 | `G3` | Merging skill fine-tunes of GPT-2 | 3-5 h |
+
+Stop rule: if 1 and 2 both fail their kill criteria, write up the results as they stand; 3-6 are then optional.
+Not on the GPU list: hypotheses already refuted on CPU (backprop ingredients, loss shape, per-weight control, early click prediction, one-block extrapolation), where more compute would not change the answer.
+
+- **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one cell per session in the order above. Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 25-35 T4-hours, so six to nine sessions (Kaggle's 30 free hours a week covers it in about a week).
 - **Kaggle (free, about 30 GPU-hours a week, 2x T4):** same commands; set `GPUS="0 1"` to use both GPUs for G1, G2 and G4.
-- **A rented or lab GPU:** `bash run_suite.sh "G2 G4 G3 G1" full`.
+- **A rented or lab GPU:** `bash run_suite.sh "G2 G9 G10 G1 G4 G5 G6 G7 G8 G11 G3" full`.
 - Time estimates are rough; the first runs' logs give the real speed. `logs/` has one log per run.
 
 ## 4. What each outcome would mean

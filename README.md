@@ -98,4 +98,4 @@ http://localhost:8000). Pick a problem and a stage, click any neuron, switch for
 
 ## GPU test suite
 
-The hypotheses still worth testing at scale, with exact conditions and kill criteria, are in [docs/GPU_TEST_PLAN.md](docs/GPU_TEST_PLAN.md). Run them with `cd gpu && bash run_suite.sh` or, on free Colab, with [gpu/colab_suite.ipynb](gpu/colab_suite.ipynb).
+The hypotheses still worth testing at scale, with exact conditions and kill criteria, are in [docs/GPU_TEST_PLAN.md](docs/GPU_TEST_PLAN.md). Run them with `cd gpu && bash run_suite.sh` or, on free Colab, with [gpu/colab_suite.ipynb](gpu/colab_suite.ipynb). There are eleven tests, G1-G11: data mixing (G1, G2), merging (G3), complex numbers (G4-G7), cheap shift/swap weights (G8 small network, G9 transformer, G10 real text) and the loss-surface shape (G11). The plan's run order puts the most decision-changing ones first.

@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # Run the GPU test suite (docs/GPU_TEST_PLAN.md).   Usage:  bash run_suite.sh [TESTS] [PROFILE]
-#   TESTS   : any of G1 G2 G3 G4 G5 G6 G7 G8 G9, space-separated in quotes (default: "G2 G4 G5 G6 G7 G8 G9 G3 G1")
+#   TESTS   : any of G1 ... G11, space-separated in quotes (default: "G2 G9 G10 G1 G4 G5 G6 G7 G8 G11 G3")
 #   PROFILE : colab  -> one free T4 (Colab / Kaggle): small models, 3 seeds          (about 20-30 GPU-hours in total)
 #             full   -> a bigger GPU or several: larger models, 5 seeds              (about 3-5x that)
 # Every run writes results/<run>/final.json and is skipped if that file exists, so a disconnected session simply resumes.
 # Several GPUs: GPUS="0 1 2 3" bash run_suite.sh   (runs are spread across them).
 set -uo pipefail
-TESTS=${1:-"G2 G4 G5 G6 G7 G8 G9 G3 G1"}; PROFILE=${2:-colab}; GPUS=${GPUS:-0}; read -ra G <<< "$GPUS"
+TESTS=${1:-"G2 G9 G10 G1 G4 G5 G6 G7 G8 G11 G3"}; PROFILE=${2:-colab}; GPUS=${GPUS:-0}; read -ra G <<< "$GPUS"
 mkdir -p results logs
 if [ "$PROFILE" = "full" ]; then SEEDS="0 1 2 3 4"; G2SIZE=medium; G1SIZE=medium; G1STEPS=20000; G4TASKS="modadd clock weekday plain"; G4FFN="gelu swiglu bilinear cglu"; LM=gpt2-medium
   G5TASKS="modadd clock weekday plain"; G5ARCH="real-gelu real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split"; G5D=384
+  G9TASKS="$G5TASKS"; G9ALL="potri fairy pot4"; G10ARGS="--d 384 --layers 6 --ctx 256 --steps 20000"; G11ARGS="--d 256 --layers 4 --steps 6000"
 else                            SEEDS="0 1 2";     G2SIZE=small;  G1SIZE=small;  G1STEPS=5000;  G4TASKS="modadd clock plain";        G4FFN="gelu bilinear cglu";        LM=gpt2
-  G5TASKS="modadd weekday plain"; G5ARCH="real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split"; G5D=256; fi
+  G5TASKS="modadd weekday plain"; G5ARCH="real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split"; G5D=256
+  G9TASKS="modadd plain"; G9ALL="potri"; G10ARGS="--d 256 --layers 4 --ctx 128 --steps 5000"; G11ARGS="--d 128 --layers 2 --steps 4000"; fi
 
 i=0
 run() {   # run <logname> <command...> : one job per GPU at a time
@@ -53,12 +55,23 @@ for T in $TESTS; do case $T in
     for p in 59 97; do for ar in R R-pot R-tern C C-fairy C-pot4 C-potri C-conj C-conj-fairy C-conj-pot4 C-conj-potri; do for pen in 0.0 0.1; do for s in 0 1 2 3 4; do
       run "g8_${ar}_pen${pen}_p${p}_s$s" python cheap_math.py --arm $ar --pen $pen --p $p --seed $s; done; done; done; done; wait ;;
   G9)  # G8's cheap weights inside the transformer: complex shift-only (potri), {+-1,+-i} (fairy), 2^e i^k (pot4); real power-of-two (pot)
-    for t in $G5TASKS; do for s in $SEEDS; do
-      for q in potri fairy pot4; do run "g9_${t}_cplx_${q}_s$s" python complex_full.py --task $t --arch cplx-rope-cmul --wq $q --d $G5D --seed $s; done
+    for t in $G9TASKS; do for s in $SEEDS; do
+      for ar in real-swiglu cplx-rope-cmul; do run "g9_${t}_${ar}_float_s$s" python complex_full.py --task $t --arch $ar --d $G5D --seed $s; done   # float controls (skipped if G5 made them)
+      for q in $G9ALL; do run "g9_${t}_cplx_${q}_s$s" python complex_full.py --task $t --arch cplx-rope-cmul --wq $q --d $G5D --seed $s; done
       run "g9_${t}_real_pot_s$s" python complex_full.py --task $t --arch real-swiglu --wq pot --d $G5D --seed $s
       # iFairy / BitNet practice: round only the blocks, embeddings and output head stay float; iFairy's two-scale {+-1,+-i} vs real ternary
       for q in fairy2 potri; do run "g9_${t}_cplx_${q}_blk_s$s" python complex_full.py --task $t --arch cplx-rope-cmul --wq $q --wq_scope blocks --d $G5D --seed $s; done
       for q in tern pot; do run "g9_${t}_real_${q}_blk_s$s" python complex_full.py --task $t --arch real-swiglu --wq $q --wq_scope blocks --d $G5D --seed $s; done; done; done; wait ;;
+  G10) # cheap weights on real text (the iFairy question): 2-bit complex vs ternary real, shift-only complex vs power-of-two real, vs float
+    [ -f data/prose/train.bin ] || python prepare_data.py || python prepare_data.py --local
+    for s in $SEEDS; do for ar in real real-tern real-pot cplx cplx-fairy2 cplx-potri; do
+      run "g10_${ar}_s$s" python text_cheap.py --arm $ar --seed $s $G10ARGS; done; done; wait ;;
+  G11) # loss-surface shape (curvature over training + a 2-D slice), float vs rounded, rotation task vs plain addition
+    for t in modadd plain; do for s in $SEEDS; do
+      run "g11_${t}_real_s$s"       python landscape.py --task $t --arch real-swiglu --seed $s $G11ARGS
+      run "g11_${t}_real_pot_s$s"   python landscape.py --task $t --arch real-swiglu --wq pot --seed $s $G11ARGS
+      run "g11_${t}_cplx_s$s"       python landscape.py --task $t --arch cplx-rope-cmul --seed $s $G11ARGS
+      run "g11_${t}_cplx_potri_s$s" python landscape.py --task $t --arch cplx-rope-cmul --wq potri --seed $s $G11ARGS; done; done; wait ;;
   G3)  # merging single-skill fine-tunes of a real pretrained LM (one GPU at a time: stages depend on each other)
     for s in 0 1; do python merge_lm.py --stage finetune --model $LM --seed $s > logs/g3_finetune_s$s.log 2>&1; done
     python merge_lm.py --stage merges --model $LM --seed 0 > logs/g3_merges.log 2>&1

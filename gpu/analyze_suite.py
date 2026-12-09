@@ -111,6 +111,31 @@ else:
         out.append(f"| {k[0]} | {k[1]} | {k[2]} | {v[0]['weight_bits']} | {[x['hit'] for x in v]} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} |")
     out += ["", "Read: each rounded arm against its float control (R-pot, R-tern vs R; C-* vs C; C-conj-* vs C-conj). Kill: a rounded arm is worth keeping if it reaches 99% within 1.5x its control's steps on most seeds.", ""]
 
+# ---------------- G10 ----------------
+g10 = {}
+for f in glob.glob(f"{R}/g10_*/final.json"):
+    m = re.search(r"g10_(.+)_(blocks|all)_d\d+_s(\d+)", f); g10.setdefault(m[1], []).append(load(f)["val_bpb"])
+out += ["## G10: cheap weights on real text (bits per byte, lower is better)", ""]
+if not g10: out += ["Not run yet.", ""]
+else:
+    out += ["| Arm | Seeds | Prose | Code | Maths | Mean |", "| --- | --- | --- | --- | --- | --- |"]
+    for k in ["real", "real-tern", "real-pot", "cplx", "cplx-fairy2", "cplx-potri"]:
+        if k in g10: v = g10[k]; out.append(f"| {k} | {len(v)} | " + " | ".join(f"{np.mean([x[d] for x in v]):.3f}" for d in ["prose", "code", "maths", "mean"]) + " |")
+    out += ["", "Read: cplx-fairy2 against real-tern (2 bits vs 1.58, the iFairy comparison); cplx-potri against real-pot and real. Kill: the complex cheap arm is worth pursuing if its mean bits per byte is below its real rival's on every seed.", ""]
+
+# ---------------- G11 ----------------
+g11 = {}
+for f in glob.glob(f"{R}/g11_*/probes.jsonl"):
+    m = re.search(r"g11_(\w+?)_(.+)_d\d+_s(\d+)", f); rows = [json.loads(l) for l in open(f)]
+    if rows: g11.setdefault((m[1], m[2]), []).append(rows)
+out += ["## G11: loss-surface shape", ""]
+if not g11: out += ["Not run yet.", ""]
+else:
+    out += ["| Task | Model | Peak steepest curvature | Final steepest curvature | Final total curvature (trace) | Final test acc |", "| --- | --- | --- | --- | --- | --- |"]
+    for k in sorted(g11):
+        v = g11[k]; out.append(f"| {k[0]} | {k[1]} | {np.mean([max(r['top_eig'] for r in x) for x in v]):.1f} | {np.mean([x[-1]['top_eig'] for x in v]):.1f} | {np.mean([x[-1]['trace'] for x in v]):.0f} | {np.mean([x[-1]['test_acc'] for x in v]):.2f} |")
+    out += ["", "Read: curvature against test accuracy over training (probes.jsonl) shows the plateau and the click; slice.npz is the 2-D surface. Question: is the rounded complex model's valley flatter on modadd than on plain addition?", ""]
+
 # ---------------- G3 ----------------
 out += ["## G3: merging single-skill fine-tunes of a pretrained LM", ""]
 g3dirs = sorted(glob.glob(f"{R}/g3_*_s*"))
