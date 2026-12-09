@@ -42,7 +42,7 @@ def main():
     if a.local:
         import glob, sysconfig, pydoc_data.topics as T
         prose = "\n".join(T.topics.values())
-        code = "".join(open(f, errors="ignore").read() for f in sorted(glob.glob(sysconfig.get_paths()["stdlib"] + "/**/*.py", recursive=True)))[:cap]
+        code = "".join(open(f, encoding="utf-8", errors="ignore").read() for f in sorted(glob.glob(sysconfig.get_paths()["stdlib"] + "/**/*.py", recursive=True)))[:cap]
         maths = gen_maths(cap // 14)
     else:
         from datasets import load_dataset

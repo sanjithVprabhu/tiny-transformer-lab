@@ -92,6 +92,7 @@ def main():
     ap.add_argument("--steps_single", type=int, default=1500); ap.add_argument("--steps_all", type=int, default=4000); ap.add_argument("--mix_steps", type=int, default=3000)
     ap.add_argument("--batch", type=int, default=32); ap.add_argument("--lr", type=float, default=1e-4); ap.add_argument("--mix_lr", type=float, default=0.02)
     ap.add_argument("--n_test", type=int, default=100); ap.add_argument("--out", default="results")
+    ap.add_argument("--delta_dtype", default="auto", choices=["auto", "fp32", "fp16"], help="precision of the 8 stored skill updates on the GPU; fp16 halves their memory (auto: fp16 below 16 GB)")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"; torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
     tag = "tiny" if a.tiny else a.model.replace("/", "_"); od = os.path.join(a.out, f"g3_{tag}_s{a.seed}"); os.makedirs(od, exist_ok=True)
     model, tok = load_model(a, dev); enc = Enc(tok, dev)
@@ -109,16 +110,18 @@ def main():
             d = torch.load(dpath(n)); params = {k: base[k] + d[k].to(dev).float() if k in d else base[k] for k in base}
             res[n] = acc_all(logits_fn(model, params)); print(n, res[n], flush=True)
         json.dump(res, open(os.path.join(od, "finetune_acc.json"), "w"), indent=1); return
-    D = {n: {k: v.to(dev).float() for k, v in torch.load(dpath(n)).items()} for n in names}
+    if a.delta_dtype == "auto": a.delta_dtype = "fp16" if dev == "cuda" and torch.cuda.get_device_properties(0).total_memory < 16 * 2 ** 30 else "fp32"
+    ddt = torch.float16 if a.delta_dtype == "fp16" else torch.float32     # products with fp32 coefficients / base weights come out fp32
+    D = {n: {k: v.to(dev, ddt) for k, v in torch.load(dpath(n)).items()} for n in names}
     keys = [k for k in D["add"] if k in dict(model.named_parameters())]
     build = lambda upd: {k: base[k] + upd[k] if k in upd else base[k] for k in base}
     if a.stage == "merges":
         res = {}
-        flatcos = lambda x, y: float(sum((x[k] * y[k]).sum() for k in keys) / (math.sqrt(sum((x[k] ** 2).sum() for k in keys)) * math.sqrt(sum((y[k] ** 2).sum() for k in keys))))
+        flatcos = lambda x, y: float(sum((x[k].float() * y[k].float()).sum() for k in keys) / (math.sqrt(sum((x[k].float() ** 2).sum() for k in keys)) * math.sqrt(sum((y[k].float() ** 2).sum() for k in keys))))
         res["cos"] = {p: {q: round(flatcos(D[p], D[q]), 3) for q in names} for p in names}
-        Ssum = {k: sum(D[f][k] for f in S.REAL) for k in keys}
+        Ssum = {k: sum(D[f][k].float() for f in S.REAL) for k in keys}
         def ties(k, frac=0.2):
-            T = torch.stack([D[f][k] for f in S.REAL]); flat = T.abs().flatten(1); th = flat.quantile(1 - frac, dim=1) if flat.shape[1] < 16_000_000 else flat.kthvalue(int(flat.shape[1] * (1 - frac)), dim=1).values
+            T = torch.stack([D[f][k].float() for f in S.REAL]); flat = T.abs().flatten(1); th = flat.quantile(1 - frac, dim=1) if flat.shape[1] < 16_000_000 else flat.kthvalue(int(flat.shape[1] * (1 - frac)), dim=1).values
             T = torch.where(T.abs() >= th.view(-1, *[1] * (T.dim() - 1)), T, torch.zeros_like(T)); sign = torch.sign(T.sum(0)); keep = (torch.sign(T) == sign) & (T != 0)
             return (T * keep).sum(0) / keep.sum(0).clamp(min=1)
         merges = {"sum": Ssum, "mean": {k: v / 7 for k, v in Ssum.items()}, "ties": {k: ties(k) for k in keys}}
@@ -127,10 +130,10 @@ def main():
         other = os.path.join(a.out, f"g3_{tag}_s{a.seed + 1}", "delta_add.pt"); paths = {"add->all": ("add", "all"), "add->sort": ("add", "sort")}
         res["paths"] = {}
         for pname, (p, q) in paths.items():
-            res["paths"][pname] = {al: acc_all(logits_fn(model, build({k: (1 - al) * D[p][k] + al * D[q][k] for k in keys}))) for al in (0, 0.25, 0.5, 0.75, 1)}
+            res["paths"][pname] = {al: acc_all(logits_fn(model, build({k: (1 - al) * D[p][k].float() + al * D[q][k].float() for k in keys}))) for al in (0, 0.25, 0.5, 0.75, 1)}
         if os.path.exists(other):
             Do = {k: v.to(dev).float() for k, v in torch.load(other).items()}
-            res["paths"]["add->add(next seed)"] = {al: acc_all(logits_fn(model, build({k: (1 - al) * D["add"][k] + al * Do[k] for k in keys}))) for al in (0, 0.25, 0.5, 0.75, 1)}
+            res["paths"]["add->add(next seed)"] = {al: acc_all(logits_fn(model, build({k: (1 - al) * D["add"][k].float() + al * Do[k] for k in keys}))) for al in (0, 0.25, 0.5, 0.75, 1)}
         json.dump(res, open(os.path.join(od, "merges.json"), "w"), indent=1); print(json.dumps(res["merges"]), flush=True); return
     # ---- learned mixing ----
     pmods = dict(model.named_modules()); nl = max(layer_of(k) for k in keys) + 1
@@ -147,7 +150,7 @@ def main():
     Dm = D
     if gran == "random":
         gen = torch.Generator(device=dev).manual_seed(1000 + a.seed)
-        Dm = {f: {k: (lambda r: r * D[f][k].norm() / r.norm().clamp(min=1e-12))(torch.randn(D[f][k].shape, generator=gen, device=dev)) for k in keys} for f in names}
+        Dm = {f: {k: (lambda r: (r * D[f][k].float().norm() / r.norm().clamp(min=1e-12)).to(ddt))(torch.randn(D[f][k].shape, generator=gen, device=dev)) for k in keys} for f in names}
     cpath = os.path.join(od, f"coef_{gran}.pt")
     C = {k: torch.full((7,) + (neuron_shape(k) if per_neuron(k, gran) else (1,) * D["add"][k].dim()), 0.3, device=dev, requires_grad=True) for k in keys}
     mixed = lambda Cc, drop=None, where=None: build({k: sum(Cc[k][i] * Dm[f][k] for i, f in enumerate(S.REAL) if not (drop == f and part_of(k) == where)) for k in keys})

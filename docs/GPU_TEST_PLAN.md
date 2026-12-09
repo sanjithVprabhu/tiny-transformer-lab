@@ -183,6 +183,7 @@ Not on the GPU list: hypotheses already refuted on CPU (backprop ingredients, lo
 
 - **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one cell per session in the order above. Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 25-35 T4-hours, so six to nine sessions (Kaggle's 30 free hours a week covers it in about a week).
 - **Kaggle (free, about 30 GPU-hours a week, 2x T4):** same commands; set `GPUS="0 1"` to use both GPUs for G1, G2 and G4.
+- **A home / gaming NVIDIA GPU (Windows or Linux):** follow [HOME_GPU_SETUP.md](HOME_GPU_SETUP.md): install, `python check_env.py`, then `python run_suite.py`. The profile is picked from the card's memory.
 - **A rented or lab GPU:** `bash run_suite.sh "G2 G9 G10 G1 G4 G5 G6 G7 G8 G11 G3" full`.
 - Time estimates are rough; the first runs' logs give the real speed. `logs/` has one log per run.
 

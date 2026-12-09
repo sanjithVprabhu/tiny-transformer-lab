@@ -5,3 +5,5 @@ __pycache__/
 gpu/data/
 gpu/results/
 gpu/logs/
+gpu/results.zip
+venv/

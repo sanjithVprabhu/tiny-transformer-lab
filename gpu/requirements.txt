@@ -1,4 +1,4 @@
-torch>=2.1
+torch>=2.3   # install the CUDA build FIRST (docs/HOME_GPU_SETUP.md); pip then keeps it
 numpy
 datasets
 matplotlib
