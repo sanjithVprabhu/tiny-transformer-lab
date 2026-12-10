@@ -151,6 +151,20 @@ def _():
     if not t or not fr: return None, "not run"
     return float(np.median(t)) <= 1.1 * float(np.median(fr)), f"tuner {np.median(t):.3f} ms vs free {np.median(fr):.3f} ms"
 
+@pred("P17", "G25", "At least 3 of the top 16 noise modes of the number parent are readable (one label such as parity, mod 5 or mod 10 explains >= half of the mode)", 0.70)
+def _():
+    f = os.path.join(R, "mode_interp.json")
+    if not os.path.exists(f): return None, "not run"
+    M = {k: v for k, v in json.load(open(f)).items() if "g17_" in k}
+    if not M: return None, "not run"
+    n = [sum(r["output_r2"] >= 0.5 for r in v) for v in M.values()]
+    return all(x >= 3 for x in n), f"readable modes per parent: {n} of 16"
+@pred("P18", "G25", "Removing the parent's 8 most clock-like modes hurts the student more than removing 8 random modes, on most seeds (the clocks carry the skill)", 0.65)
+def _():
+    pe, ra = g22("junk_same_pc64_dropperiodic8"), g22("junk_same_pc64_droprandom8"); s = sorted(set(pe) & set(ra))
+    w = sum(pe[i]["final"] < ra[i]["final"] for i in s)
+    return (w > len(s) / 2 if s else None), f"drop clocks {[pe[i]['final'] for i in s]} vs drop random {[ra[i]['final'] for i in s]}"
+
 def main():
     rows, tally = [], {True: [], False: [], None: []}
     for pid, test, st, prior, fn in P:

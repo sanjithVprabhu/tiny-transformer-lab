@@ -73,6 +73,7 @@ def smokes(prof):
         ("G21 llm", "llm_numbers.py", ["--arm", "tuner", "--J", "16"] + c["G17ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
         ("G22", "absurd_distill.py", ["--arm", "junk", "--pcs", "16"] + c["G22ARGS"] + ["--steps", "30", "--parent_steps", "30"], 60),
         ("G23", "absurd_text.py", ["--arm", "conlang", "--pcs", "16"] + c["G23ARGS"] + ["--steps", "30", "--parent_steps", "30"], 60),
+        ("G25", "absurd_distill.py", ["--arm", "junk", "--pcs", "16", "--pc_drop", "periodic:3"] + c["G22ARGS"] + ["--steps", "30", "--parent_steps", "30"], 60),
         ("G20 text", "modal_suite.py", ["--modality", "text", "--arm", "adaptive"] + c["G20ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
         ("G20 omni", "modal_suite.py", ["--modality", "omni", "--arm", "pot"] + c["G20ARGS"] + ["--steps", "30", "--eval_every", "30", "--n_train", "512", "--n_test", "256", "--audio", "sounds"], 30),
         ("G1", "mix_text.py", ["--arm", "uniform", "--size", g1, "--steps", "30", "--eval_every", "30", "--name", "smoke"], 30),

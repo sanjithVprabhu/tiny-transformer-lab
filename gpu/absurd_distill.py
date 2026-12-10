@@ -51,9 +51,10 @@ def main():
     ap.add_argument("--d", type=int, default=128); ap.add_argument("--layers", type=int, default=2); ap.add_argument("--steps", type=int, default=1500)
     ap.add_argument("--batch", type=int, default=512); ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--parent_steps", type=int, default=0, help="parent training steps (0 = 1500 strong / 3000 weak)")
     ap.add_argument("--T", type=float, default=1.0); ap.add_argument("--pcs", type=int, default=0, help="G24 anti-training: copy only the top-K principal 'noise modes' of the parent's answers (0 = all)");
+    ap.add_argument("--pc_drop", default="", help="G25 causal test, with --pcs: remove N of the kept modes, 'periodic:N' = the N most period-2/5/10 ones (the parent's clocks), 'random:N' = N random ones (control)")
     ap.add_argument("--student", default="free", choices=["free", "tuner"], help="tuner = frozen random Fourier features (the G21 winner) + free table"); ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
-    od = os.path.join(a.out, f"g22_{a.parent}_{a.arm}_{a.init}" + ("" if a.student == "free" else "_" + a.student) + (f"_T{a.T:g}" if a.T != 1 else "") + (f"_pc{a.pcs}" if a.pcs else "") + (f"_n{a.steps}" if a.steps != 1500 else "") + f"_s{a.seed}"); os.makedirs(od, exist_ok=True)
+    od = os.path.join(a.out, f"g22_{a.parent}_{a.arm}_{a.init}" + ("" if a.student == "free" else "_" + a.student) + (f"_T{a.T:g}" if a.T != 1 else "") + (f"_pc{a.pcs}" if a.pcs else "") + (f"_drop{a.pc_drop.replace(':', '')}" if a.pc_drop else "") + (f"_n{a.steps}" if a.steps != 1500 else "") + f"_s{a.seed}"); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
     par, pacc = (parent(a.out, "helix-init", a.parent_steps or 1500, a.seed, a.d, a.layers) if a.parent == "strong" else parent(a.out, "free", a.parent_steps or 3000, a.seed, a.d, a.layers))
     par = par.to(dev); Xtr, ytr, Xte, yte = L.data(a.seed); g = torch.Generator().manual_seed(a.seed + 1)
@@ -64,12 +65,19 @@ def main():
     if a.student == "tuner": st.w.requires_grad_(False)
     opt = torch.optim.AdamW([q for q in st.parameters() if q.requires_grad], lr=a.lr, betas=(0.9, 0.98), weight_decay=0.1); curve = []; t0 = time.time()
     ev = torch.randperm(len(Xte), generator=torch.Generator().manual_seed(0))[:3000]
-    U = mu = None; pc_var = None
+    U = mu = None; pc_var = None; dropped = None
     if a.pcs:   # the parent's "noise modes": principal directions of its (row-centred) logits on a pool of this arm's prompts
         with torch.no_grad():
             Xp = junk(a.arm if a.arm not in ("labels", "real", "wrong", "right", "junk+labels") else "junk", 8192, torch.Generator().manual_seed(99))
             Z = torch.cat([par(Xp[i:i + 2048].to(dev))[:, -1, :L.N] for i in range(0, 8192, 2048)]); Z = Z - Z.mean(-1, keepdim=True); mu = Z.mean(0)
-            _, S, Vh = torch.linalg.svd(Z - mu, full_matrices=False); U = Vh[:a.pcs].T; pc_var = round(float((S[:a.pcs] ** 2).sum() / (S ** 2).sum()), 4)
+            _, S, Vh = torch.linalg.svd(Z - mu, full_matrices=False); keep = list(range(a.pcs))
+            if a.pc_drop:
+                from mode_interp import periodic_score
+                kind, n = a.pc_drop.split(":"); n = int(n)
+                if kind == "periodic": drop = sorted(keep, key=lambda i: -periodic_score(Vh[i].cpu().numpy()))[:n]
+                else: drop = sorted(np.random.default_rng(a.seed + 5).choice(keep, n, replace=False).tolist())
+                keep = [i for i in keep if i not in drop]; dropped = drop
+            U = Vh[keep].T; pc_var = round(float((S[keep] ** 2).sum() / (S ** 2).sum()), 4)
     def kd(x):
         with torch.no_grad():
             x = x.to(dev); z = par(x)[:, -1, :L.N]
@@ -95,7 +103,7 @@ def main():
             st.train(); curve.append([s + 1, round(acc, 4), round(agree, 4), round(wdist, 4)])
     if not curve: st.eval(); curve.append([a.steps, round(L.accuracy(st, Xte[ev], yte[ev], dev), 4), None, None])
     hit = lambda th: next((c[0] for c in curve if c[1] >= th), None)
-    res = {"pcs": a.pcs, "pc_var": pc_var, "student": a.student, "T": a.T, "steps": a.steps, "parent": a.parent, "parent_acc": pacc, "parent_wrong_frac": round(pw.float().mean().item(), 4), "arm": a.arm, "init": a.init, "seed": a.seed,
+    res = {"pcs": a.pcs, "pc_var": pc_var, "pc_drop": a.pc_drop, "dropped_modes": dropped, "student": a.student, "T": a.T, "steps": a.steps, "parent": a.parent, "parent_acc": pacc, "parent_wrong_frac": round(pw.float().mean().item(), 4), "arm": a.arm, "init": a.init, "seed": a.seed,
            "hit50": hit(0.5), "hit90": hit(0.9), "hit95": hit(0.95), "final": curve[-1][1], "best": max(c[1] for c in curve), "final_agree": curve[-1][2], "final_wdist": curve[-1][3], "sec": round(time.time() - t0, 1), "curve_cols": ["step", "test_acc", "agree_with_parent", "weight_dist_to_parent"], "curve": curve}
     torch.save(st.state_dict(), os.path.join(od, "model.pt")); json.dump(cfg, open(os.path.join(od, "config.json"), "w"))   # for the G18 inference benchmark
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)

@@ -19,7 +19,7 @@ Several GPUs: --gpus 0,1 spreads runs across them.
 """
 import argparse, os, subprocess, sys, time
 
-TESTS_DEFAULT = ["G17", "G21", "G22", "G23", "G24", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
+TESTS_DEFAULT = ["G25", "G17", "G21", "G22", "G23", "G24", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
 PY = sys.executable
 
 def gpu_memory_gb():
@@ -188,6 +188,16 @@ def jobs_for(T, c):
                 yield f"g23_{ar}_{ini}{'_T4' if extra else ''}_s{s}", ["absurd_text.py", "--arm", ar, "--init", ini, "--seed", str(s), *extra] + c["G23ARGS"], None, 1
             for pos in ("tuner", "frozen", "rope", "rope-tuner"):   # G21's tuner on positions in a real text model, against RoPE (the modern-LLM baseline)
                 yield f"g23_labels_pos{pos}_s{s}", ["absurd_text.py", "--arm", "labels", "--pos", pos, "--seed", str(s)] + c["G23ARGS"], None, 1
+    elif T == "G25":  # what the noise modes encode (interpretability) + the causal test: remove the parent's "clock" modes vs random ones
+        yield "data", ["prepare_data.py"], "@data", -1
+        for s in S:   # group 0 trains the parents (as the G22 / G23 junk runs do) and the full-junk reference
+            yield f"g22_junk_same_s{s}", ["absurd_distill.py", "--arm", "junk", "--init", "same", "--seed", str(s)] + c["G22ARGS"], None, 0
+            yield f"g23_junk_same_s{s}", ["absurd_text.py", "--arm", "junk", "--init", "same", "--seed", str(s)] + c["G23ARGS"], None, 0
+            yield f"g24_num_junk_pc64_s{s}", ["absurd_distill.py", "--arm", "junk", "--pcs", "64", "--seed", str(s)] + c["G22ARGS"], None, 0
+        yield "g25_mode_interp", ["mode_interp.py", "--results", "results"], "@never", 1
+        for s in S:
+            for drop in ("periodic:4", "random:4", "periodic:8", "random:8"):
+                yield f"g25_drop_{drop.replace(':', '')}_s{s}", ["absurd_distill.py", "--arm", "junk", "--pcs", "64", "--pc_drop", drop, "--seed", str(s)] + c["G22ARGS"], None, 2
     elif T == "G24":  # anti-training: the shape of a model's wrongness; copy only its top-K "noise modes"; a made-up language (run after G22, G23)
         for s in S:
             for k in ("4", "16", "64"):
