@@ -66,6 +66,8 @@ python run_suite.py
 That runs every test in the order of the plan (`docs/GPU_TEST_PLAN.md`): the most decision-changing first.
 To run only some: `python run_suite.py "G2 G9 G10"`. To force a smaller size: `--profile small`. Two GPUs: `--gpus 0,1`.
 
+- **No GPU?** The same command runs on the CPU with smaller sizes (profile `cpu`, several runs side by side; G3 is left out).
+- **No internet while running?** Run `python run_suite.py --prefetch` once while online (data + GPT-2), then `python run_suite.py --offline`.
 - **Stopping is safe.** Press Ctrl+C or close the window; run the same command again later and it skips everything already finished.
 - **Progress:** each run writes `gpu/logs/<run>.log`. `python monitor.py` shows a live table.
 - **Results:** `gpu/results/SUITE_SUMMARY.md` is rewritten at the end of every call.

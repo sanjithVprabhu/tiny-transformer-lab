@@ -25,8 +25,8 @@ def checks():
     print("== GPU")
     if not torch.cuda.is_available():
         line("CUDA GPU", "not visible to PyTorch", False)
-        print("\n  PyTorch cannot see a GPU. Usually: the CPU-only PyTorch was installed, or the driver is old.\n  NVIDIA: reinstall PyTorch with the CUDA command in docs/HOME_GPU_SETUP.md and update the driver.\n  AMD Radeon: PyTorch needs AMD's ROCm build: docs/HOME_GPU_SETUP.md, AMD section.")
-        return None
+        print("\n  PyTorch cannot see a GPU. If this computer has one, usually the CPU-only PyTorch was installed or the driver is old.\n  NVIDIA: reinstall PyTorch with the CUDA command in docs/HOME_GPU_SETUP.md and update the driver.\n  AMD Radeon: PyTorch needs AMD's ROCm build: docs/HOME_GPU_SETUP.md, AMD section.\n  No GPU at all: the suite still runs on the CPU with smaller sizes (profile 'cpu').")
+        print("== Profile the suite will use: cpu"); return "cpu"
     p = torch.cuda.get_device_properties(0); gb = p.total_memory / 2 ** 30; amd = torch.version.hip is not None
     line("Card", p.name); line("Memory", f"{gb:.1f} GB"); archs = torch.cuda.get_arch_list()
     if amd:   # AMD Radeon through ROCm: PyTorch still calls the device "cuda"
@@ -57,18 +57,19 @@ def smokes(prof):
     c = profile_settings(prof); g2, g1 = c["G2SIZE"], c["G1SIZE"]; d5 = str(c["G5D"])
     return [  # (test, script, args, steps it runs)
         ("G2", "mix_skills.py", ["--arm", "hybrid", "--size", g2, "--steps", "30", "--eval_every", "30"], 30),
-        ("G4", "complex_cyclic.py", ["--task", "modadd", "--ffn", "cglu", "--steps", "30", "--eval_every", "30"], 30),
-        ("G5/G9 real", "complex_full.py", ["--task", "modadd", "--arch", "real-swiglu", "--d", d5, "--steps", "30", "--eval_every", "30"], 30),
-        ("G5/G9 complex", "complex_full.py", ["--task", "modadd", "--arch", "cplx-rope-cmul", "--wq", "potri", "--d", d5, "--steps", "30", "--eval_every", "30"], 30),
+        ("G4", "complex_cyclic.py", ["--task", "modadd", "--ffn", "cglu"] + c["G4ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
+        ("G5/G9 real", "complex_full.py", ["--task", "modadd", "--arch", "real-swiglu", "--d", d5] + c["G5ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
+        ("G5/G9 complex", "complex_full.py", ["--task", "modadd", "--arch", "cplx-rope-cmul", "--wq", "potri", "--d", d5] + c["G5ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
         ("G6", "polar_param.py", ["--param", "unit", "--steps", "50"], 50),
         ("G7", "complex_math.py", ["--arm", "C-conj", "--steps", "50"], 50),
         ("G8", "cheap_math.py", ["--arm", "C-conj-potri", "--steps", "50"], 50),
         ("G10", "text_cheap.py", ["--arm", "cplx-potri"] + c["G10ARGS"][:-1] + ["30", "--eval_every", "30", "--eval_batches", "2"], 30),
         ("G11", "landscape.py", ["--task", "modadd", "--arch", "cplx-rope-cmul", "--wq", "potri"] + c["G11ARGS"][:-1] + ["20", "--probe_every", "20", "--power_iters", "3", "--hutch", "2", "--grid", "3"], 20),
         ("G1", "mix_text.py", ["--arm", "uniform", "--size", g1, "--steps", "30", "--eval_every", "30", "--name", "smoke"], 30),
+    ] + ([
         ("G3", "merge_lm.py", ["--stage", "finetune", "--model", c["LM"], "--steps_single", "5", "--steps_all", "5", "--n_test", "5"] + c["G3ARGS"], 40),
         ("G3 mix", "merge_lm.py", ["--stage", "mix", "--gran", "neuron", "--model", c["LM"], "--mix_steps", "10", "--n_test", "5"] + c["G3ARGS"], 10),
-    ]
+    ] if c["G3"] else [])
 
 WRAP = ("import runpy, sys, time, torch\nsys.argv = sys.argv[1:]\nt = time.time()\n"
         "try:\n    runpy.run_path(sys.argv[0], run_name='__main__')\nfinally:\n"
@@ -93,7 +94,7 @@ def main():
         ok = r.returncode == 0; msg = "" if ok else ("OUT OF MEMORY" if "out of memory" in out.lower() else "could not download GPT-2 from Hugging Face (needs internet; retry)" if "Can't load" in out else out.strip().splitlines()[-1][:150] if out.strip() else "failed")
         rows.append((test, ok, peak, (sec or time.time() - t0) / steps)); print(f"  {'OK ' if ok else 'XX '} {test:14s} peak {peak if peak is not None else '?':>5} GB   ~{rows[-1][3]:.2f} s/step (incl. start-up)  {msg}", flush=True)
     bad = [t for t, ok, *_ in rows if not ok]
-    print("\n== Result:", "everything runs on this GPU. Start with:  python run_suite.py" if not bad else f"{len(bad)} test(s) failed: {', '.join(bad)}")
+    print("\n== Result:", "everything runs on this machine. Start with:  python run_suite.py" if not bad else f"{len(bad)} test(s) failed: {', '.join(bad)}")
     if bad: print("   Out of memory: try  python run_suite.py --profile small   (or skip that test). Other errors: send this output.")
     shutil.rmtree(work, ignore_errors=True)
 

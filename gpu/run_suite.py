@@ -5,9 +5,12 @@ Works on Windows, Linux and macOS (no bash needed).
     python run_suite.py "G2 G9 G10"           # some tests
     python run_suite.py G2 --profile small    # force a profile
     python run_suite.py --list                # print the runs without starting them
+    python run_suite.py --prefetch            # download data + GPT-2 once (online); then
+    python run_suite.py --offline             # run with no internet at all
     python run_suite.py --pack                # zip the results (without model files) to send back
 
-Profiles (same experiments, sized to the GPU; every arm inside a test uses the same settings, so comparisons stay fair):
+Profiles (same experiments, sized to the machine; every arm inside a test uses the same settings, so comparisons stay fair):
+    cpu    no GPU: the small sizes of the original CPU experiments, several runs side by side; G3 left out
     small  GPUs with less than 10 GB (RTX 2060/3060 Ti/3070/4060/4070 laptop ...): Colab sizes, GPT-2 deltas kept in fp16, smaller G3 batch
     colab  10-20 GB (T4, RTX 3060 12 GB, 3080, 4070, 4080, 5070; Radeon RX 7800 XT, 7900 GRE, 9070 ...): the Colab sizes, 3 seeds
     full   20 GB and up (RTX 3090, 4090, 5090, A100 ...): larger models, 5 seeds
@@ -33,12 +36,17 @@ def profile_settings(p):
                     G5ARCH="real-gelu real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=384,
                     G9TASKS="modadd clock weekday plain".split(), G9ALL="potri fairy pot4".split(),
                     G10ARGS="--d 384 --layers 6 --ctx 256 --steps 20000".split(), G11ARGS="--d 256 --layers 4 --steps 6000".split(),
-                    G3ARGS=["--delta_dtype", "fp16"])
+                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G3=True)
     s = dict(SEEDS=[0, 1, 2], G2SIZE="small", G1SIZE="small", G1STEPS=5000, G4TASKS="modadd clock plain".split(), G4FFN="gelu bilinear cglu".split(),
              LM="gpt2", G5TASKS="modadd weekday plain".split(), G5ARCH="real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=256,
              G9TASKS="modadd plain".split(), G9ALL=["potri"], G10ARGS="--d 256 --layers 4 --ctx 128 --steps 5000".split(),
-             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[])
+             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G3=True)
     if p == "small": s["G3ARGS"] = ["--delta_dtype", "fp16", "--batch", "16"]
+    if p == "cpu":   # no GPU: the sizes the original CPU experiments used (hours, not days); G3 (GPT-2) is left out
+        s.update(G2SIZE="tiny", G1SIZE="tiny", G1STEPS=2000, G4TASKS="modadd plain".split(), G4ARGS="--d 64 --layers 2 --steps 6000".split(),
+                 G5TASKS="modadd plain".split(), G5ARCH="real-swiglu cplx-rope-cmul".split(), G5D=64, G5ARGS="--layers 2 --steps 6000 --eval_every 250".split(),
+                 G9TASKS="modadd plain".split(), G10ARGS="--d 64 --layers 2 --ctx 64 --batch 32 --steps 2000".split(),
+                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G3=False)
     return s
 
 def jobs_for(T, c):
@@ -53,14 +61,14 @@ def jobs_for(T, c):
     elif T == "G4":
         for t in c["G4TASKS"]:
             for f in c["G4FFN"]:
-                for s in S: yield f"g4_{t}_{f}_s{s}", ["complex_cyclic.py", "--task", t, "--ffn", f, "--seed", str(s)], None, 0
-        for f in c["G4FFN"]: yield f"g4_modadd_{f}_wd1_s0", ["complex_cyclic.py", "--task", "modadd", "--ffn", f, "--wd", "1.0", "--seed", "0"], None, 0
+                for s in S: yield f"g4_{t}_{f}_s{s}", ["complex_cyclic.py", "--task", t, "--ffn", f, "--seed", str(s)] + c["G4ARGS"], None, 0
+        for f in c["G4FFN"]: yield f"g4_modadd_{f}_wd1_s0", ["complex_cyclic.py", "--task", "modadd", "--ffn", f, "--wd", "1.0", "--seed", "0"] + c["G4ARGS"], None, 0
     elif T == "G5":
         for t in c["G5TASKS"]:
             for ar in c["G5ARCH"]:
-                for s in S: yield f"g5_{t}_{ar}_s{s}", ["complex_full.py", "--task", t, "--arch", ar, "--d", str(c["G5D"]), "--seed", str(s)], None, 0
+                for s in S: yield f"g5_{t}_{ar}_s{s}", ["complex_full.py", "--task", t, "--arch", ar, "--d", str(c["G5D"]), "--seed", str(s)] + c["G5ARGS"], None, 0
             for s in S:
-                base = ["complex_full.py", "--task", t, "--d", str(c["G5D"]), "--seed", str(s)]
+                base = ["complex_full.py", "--task", t, "--d", str(c["G5D"]), "--seed", str(s)] + c["G5ARGS"]
                 yield f"g5_{t}_impen_s{s}", base + ["--arch", "cplx-rope-cmul", "--im_pen", "1.0"], None, 0
                 # G7's conditions inside the transformer: output-size penalty for both models, conjugate-mirror readout, digits on a 10-step clock
                 yield f"g5_{t}_real_outpen_s{s}", base + ["--arch", "real-swiglu", "--out_pen", "0.1"], None, 0
@@ -90,7 +98,7 @@ def jobs_for(T, c):
     elif T == "G9":
         for t in c["G9TASKS"]:
             for s in S:
-                base = ["--task", t, "--d", str(c["G5D"]), "--seed", str(s)]
+                base = ["--task", t, "--d", str(c["G5D"]), "--seed", str(s)] + c["G5ARGS"]
                 for ar in ("real-swiglu", "cplx-rope-cmul"): yield f"g9_{t}_{ar}_float_s{s}", ["complex_full.py", "--arch", ar] + base, None, 0
                 for q in c["G9ALL"]: yield f"g9_{t}_cplx_{q}_s{s}", ["complex_full.py", "--arch", "cplx-rope-cmul", "--wq", q] + base, None, 0
                 yield f"g9_{t}_real_pot_s{s}", ["complex_full.py", "--arch", "real-swiglu", "--wq", "pot"] + base, None, 0
@@ -108,6 +116,7 @@ def jobs_for(T, c):
                                    ("cplx", ["--arch", "cplx-rope-cmul"]), ("cplx_potri", ["--arch", "cplx-rope-cmul", "--wq", "potri"])):
                     yield f"g11_{t}_{tag}_s{s}", ["landscape.py", "--task", t, "--seed", str(s)] + extra + c["G11ARGS"], None, 0
     elif T == "G3":   # stages depend on each other: each its own group, one at a time
+        if not c["G3"]: print("G3 (GPT-2 merging) is left out without a GPU: a 124M-parameter model is too slow on a CPU."); return
         lm = c["LM"]; g = 0
         for s in (0, 1): yield f"g3_finetune_s{s}", ["merge_lm.py", "--stage", "finetune", "--model", lm, "--seed", str(s)] + c["G3ARGS"], None, g; g += 1
         yield "g3_merges", ["merge_lm.py", "--stage", "merges", "--model", lm, "--seed", "0"] + c["G3ARGS"], None, g; g += 1
@@ -139,10 +148,25 @@ def finish(running, failed):
             rc = subprocess.call([PY, "prepare_data.py", "--local"])
         if rc != 0: failed.append(rn)
 
+OFFLINE_ENV = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1"}
+
+def prefetch(c):
+    """Download everything the suite needs from the internet, so later runs work offline."""
+    print("Data set (prose / code / maths) ...", flush=True)
+    if subprocess.call([PY, "prepare_data.py"]) != 0: subprocess.call([PY, "prepare_data.py", "--local"])
+    if c["G3"]:
+        print(f"GPT-2 weights ({c['LM']}) for G3 ...", flush=True)
+        subprocess.call([PY, "-c", f"from transformers import GPT2LMHeadModel; GPT2LMHeadModel.from_pretrained('{c['LM']}'); print('ok')"])
+    print("Done. From now on you can run with --offline.")
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("tests", nargs="?", default=" ".join(TESTS_DEFAULT)); ap.add_argument("--profile", default="auto", choices=["auto", "small", "colab", "full"])
-    ap.add_argument("--gpus", default="0"); ap.add_argument("--list", action="store_true")
+    ap.add_argument("tests", nargs="?", default=" ".join(TESTS_DEFAULT)); ap.add_argument("--profile", default="auto", choices=["auto", "cpu", "small", "colab", "full"])
+    ap.add_argument("--gpus", default="0", help="GPU numbers to spread runs over, e.g. 0,1")
+    ap.add_argument("--workers", type=int, default=0, help="CPU only: runs side by side (default: half the CPU cores)")
+    ap.add_argument("--offline", action="store_true", help="never touch the internet (run --prefetch once first while online)")
+    ap.add_argument("--prefetch", action="store_true", help="download the data and GPT-2 now, so later runs can be --offline")
+    ap.add_argument("--list", action="store_true")
     ap.add_argument("--pack", action="store_true", help="zip results/ (without the large .pt model files) into results.zip to send back")
     a = ap.parse_args(); os.chdir(os.path.dirname(os.path.abspath(__file__)))
     if a.pack:
@@ -152,14 +176,21 @@ def main():
                 for f in files:
                     if not f.endswith(".pt"): z.write(os.path.join(root, f)); n += 1
         print(f"results.zip: {n} files, {os.path.getsize('results.zip') / 2**20:.1f} MB"); return
-    prof = a.profile
+    gb = gpu_memory_gb(); prof = a.profile
     if prof == "auto":
-        gb = gpu_memory_gb(); prof = "small" if gb < 10 else "colab" if gb < 20 else "full"
-        print(f"GPU memory {gb:.1f} GB -> profile '{prof}'" if gb else "No CUDA GPU found: runs will use the CPU (very slow). Profile 'small'.")
-    c = profile_settings(prof); gpus = a.gpus.split(","); os.makedirs("results", exist_ok=True); os.makedirs("logs", exist_ok=True)
+        prof = "cpu" if not gb else "small" if gb < 10 else "colab" if gb < 20 else "full"
+        print(f"GPU memory {gb:.1f} GB -> profile '{prof}'" if gb else "No GPU found: running on the CPU with the small 'cpu' sizes (G3 left out).")
+    c = profile_settings(prof)
+    if a.prefetch: prefetch(c); return
+    if gb: slots = [("gpu", g) for g in a.gpus.split(",")]
+    else:
+        n = a.workers or max(1, (os.cpu_count() or 2) // 2); slots = [("cpu", str(i)) for i in range(n)]
+        threads = str(max(1, (os.cpu_count() or 2) // n)); print(f"CPU: {n} run(s) side by side, {threads} thread(s) each")
+    os.makedirs("results", exist_ok=True); os.makedirs("logs", exist_ok=True)
     tests = a.tests.replace(",", " ").split(); failed = []
     for T in tests:
         jobs = list(jobs_for(T, c))
+        if a.offline: jobs = [(n, argv + ["--local"] if n == "data" else argv, d, g) for n, argv, d, g in jobs]
         if a.list:
             for n, argv, d, g in jobs: print(T, g, n, " ".join(argv))
             continue
@@ -167,19 +198,21 @@ def main():
             running = []
             for n, argv, done, g in (j for j in jobs if j[3] == grp):
                 if is_done(done): continue
-                gpu = gpus[len(running) % len(gpus)]
-                env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu, PYTHONIOENCODING="utf-8")
-                print(f"[{time.strftime('%H:%M')}] {T} {n} on GPU {gpu}", flush=True)
+                kind, dev = slots[len(running) % len(slots)]
+                env = dict(os.environ, PYTHONIOENCODING="utf-8", **(OFFLINE_ENV if a.offline else {}))
+                if kind == "gpu": env.update(CUDA_VISIBLE_DEVICES=dev, HIP_VISIBLE_DEVICES=dev)   # HIP_: AMD ROCm
+                else: env.update(CUDA_VISIBLE_DEVICES="", OMP_NUM_THREADS=threads, MKL_NUM_THREADS=threads)
+                print(f"[{time.strftime('%H:%M')}] {T} {n} on {kind.upper()} {dev}", flush=True)
                 log = open(os.path.join("logs", f"{n}.log"), "w", encoding="utf-8")
                 running.append((n, subprocess.Popen([PY] + argv, stdout=log, stderr=subprocess.STDOUT, env=env), log))
-                if len(running) == len(gpus):
+                if len(running) == len(slots):
                     finish(running, failed); running = []
             finish(running, failed)
     if a.list: return
     subprocess.call([PY, "analyze_suite.py"])
     if failed:
         print(f"\n{len(failed)} run(s) failed; see logs/<name>.log: " + ", ".join(failed[:20]))
-        print("Out of memory ('CUDA out of memory' in the log)? Re-run with --profile small. Anything else: send the log.")
+        print("Out of memory ('out of memory' in the log)? Re-run with --profile small. No internet? Run --prefetch once online, then --offline. Anything else: send the log.")
     print("Summary: results/SUITE_SUMMARY.md")
 
 if __name__ == "__main__":
