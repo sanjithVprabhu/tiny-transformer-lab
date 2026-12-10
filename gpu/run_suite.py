@@ -19,7 +19,7 @@ Several GPUs: --gpus 0,1 spreads runs across them.
 """
 import argparse, os, subprocess, sys, time
 
-TESTS_DEFAULT = ["G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G11", "G3"]
+TESTS_DEFAULT = ["G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G14", "G11", "G3"]
 PY = sys.executable
 
 def gpu_memory_gb():
@@ -36,17 +36,17 @@ def profile_settings(p):
                     G5ARCH="real-gelu real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=384,
                     G9TASKS="modadd clock weekday plain".split(), G9ALL="potri fairy pot4".split(),
                     G10ARGS="--d 384 --layers 6 --ctx 256 --steps 20000".split(), G11ARGS="--d 256 --layers 4 --steps 6000".split(),
-                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G3=True)
+                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G3=True)
     s = dict(SEEDS=[0, 1, 2], G2SIZE="small", G1SIZE="small", G1STEPS=5000, G4TASKS="modadd clock plain".split(), G4FFN="gelu bilinear cglu".split(),
              LM="gpt2", G5TASKS="modadd weekday plain".split(), G5ARCH="real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=256,
              G9TASKS="modadd plain".split(), G9ALL=["potri"], G10ARGS="--d 256 --layers 4 --ctx 128 --steps 5000".split(),
-             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G3=True)
+             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G3=True)
     if p == "small": s["G3ARGS"] = ["--delta_dtype", "fp16", "--batch", "16"]
     if p == "cpu":   # no GPU: the sizes the original CPU experiments used (hours, not days); G3 (GPT-2) is left out
         s.update(G2SIZE="tiny", G1SIZE="tiny", G1STEPS=2000, G4TASKS="modadd plain".split(), G4ARGS="--d 64 --layers 2 --steps 6000".split(),
                  G5TASKS="modadd plain".split(), G5ARCH="real-swiglu cplx-rope-cmul".split(), G5D=64, G5ARGS="--layers 2 --steps 6000 --eval_every 250".split(),
                  G9TASKS="modadd plain".split(), G10ARGS="--d 64 --layers 2 --ctx 64 --batch 32 --steps 2000".split(),
-                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G3=False)
+                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G13ARGS="--layers 2 --steps 6000".split(), G3=False)
     return s
 
 def jobs_for(T, c):
@@ -115,6 +115,18 @@ def jobs_for(T, c):
                 for tag, extra in (("real", ["--arch", "real-swiglu"]), ("real_pot", ["--arch", "real-swiglu", "--wq", "pot"]),
                                    ("cplx", ["--arch", "cplx-rope-cmul"]), ("cplx_potri", ["--arch", "cplx-rope-cmul", "--wq", "potri"])):
                     yield f"g11_{t}_{tag}_s{s}", ["landscape.py", "--task", t, "--seed", str(s)] + extra + c["G11ARGS"], None, 0
+    elif T == "G12":  # physics / wave-function constraints on the a + b mod p network (small: always 5 seeds)
+        for p in ("59", "97"):
+            for ar in "R ring-L1 box-L1 band-low kinetic wave-init sphere unitary ring-sphere".split():
+                for pen in ("0.0", "0.1"):
+                    for s in range(5): yield f"g12_{ar}_pen{pen}_p{p}_s{s}", ["physics_wave.py", "--arm", ar, "--pen", pen, "--p", p, "--seed", str(s)], None, 0
+    elif T == "G13":  # wave / boundary priors on the transformer's digit embeddings, and sphere embeddings
+        for t in ("plain", "modadd"):
+            for s in S:
+                for ar in ("free", "ring", "box", "sphere"):
+                    yield f"g13_{t}_{ar}_s{s}", ["physics_tf.py", "--task", t, "--arm", ar, "--d", str(c["G5D"]), "--seed", str(s)] + c["G13ARGS"], None, 0
+    elif T == "G14":  # embedding geometry of every saved table (G12, G13, G10 text models): run after them
+        yield "g14_geometry", ["embed_geometry.py", "results"], "@never", 0
     elif T == "G3":   # stages depend on each other: each its own group, one at a time
         if not c["G3"]: print("G3 (GPT-2 merging) is left out without a GPU: a 124M-parameter model is too slow on a CPU."); return
         lm = c["LM"]; g = 0

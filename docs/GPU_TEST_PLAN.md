@@ -165,6 +165,38 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Seeds | 3 |
 | Use | descriptive (no kill criterion): read curvature against the plateau and the click, and compare valley width across arms |
 
+### G12: physics / wave-function constraints (`physics_wave.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Do "keep it in a band / on a surface" rules from wave physics speed up learning? Does the boundary condition have to match the task? |
+| Arms | R (free); ring-L1 (embedding = waves on a ring, periodic boundary, + few-waves pressure); box-L1 (standing waves with fixed ends, same pressure: wrong boundary for a ring task); band-low (only the 8 lowest ring frequencies); kinetic (Schrodinger kinetic-energy / smoothness penalty); wave-init (starts as waves, then free); sphere (embeddings normalised to length 1, one learned scale); unitary (first weight matrix kept orthogonal); ring-sphere |
+| Task | a + b mod 59 and 97; with and without the output-size penalty; 5 seeds |
+| Metric | steps to 99% test; embedding snapshots every 100 steps for G14 |
+| Kill criterion | a constraint is worth keeping if it beats R on most seeds |
+| CPU result (p 59, 3 seeds, no penalty) | R 3300-4900; sphere 500-1000; ring-L1 800-900; band-low 900-1000; unitary 1700-1800; kinetic 1700-2100; box-L1 1700-2200; wave-init 2900-5000. With the output penalty R is 800 and only ring-L1 beats it (600); sphere becomes slower (1400-1700) and band-low fails |
+
+### G13: wave priors on the transformer's digit embeddings (`physics_tf.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | In the transformer, do the ten digit embeddings learn faster when written as waves on a ring (a carry wraps 9 to 0) or in a box, and do sphere-normalised embeddings (as in nGPT) help? |
+| Arms | free, ring, box, sphere |
+| Tasks | plain addition, a + b mod 97 (in digits) |
+| Metric | steps to 95% and 99% test |
+| Kill criterion | an arm is worth keeping if it reaches 95% sooner than free on most seeds |
+| CPU result (d 64, 2 layers) | plain, steps to 95%: free 1000-1500, box 1000-1500, ring 1000-1250 (no clear gain); sphere fails (16-94%). mod 97: ring 1000 / 2000, box 1250 / 2750, free 2250 / 2250, sphere 2000 / 3250. Free digit embeddings end on a line in numeric order (line fit 0.84-0.96), not a ring |
+
+### G14: embedding geometry (`embed_geometry.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Do embeddings lie on a surface (a sphere, a ring, a torus), are they waves along the token order, and does that geometry form before the click? |
+| Measures | spread of distances from the centre (0 = one sphere); dimensions used (participation ratio); share of the pairwise-distance pattern explained by circular distance (ring) or linear distance (line) in token order; share of power in the 5 strongest waves; each against 200 shuffled token orders |
+| Inputs | every saved table from G12, G13 and G10 (byte embeddings of text models, plus distance from centre against byte frequency) |
+| Use | descriptive; output results/GEOMETRY.md and geometry_trajectories.json |
+| CPU result | every trained small network ends on a sphere (distance from centre varies 1-4%); without the output penalty the numbers form rings (ring fit 0.92-1.0 vs about 0 shuffled), and the ring fit rises steadily long before the click (ring fit at step 1000 vs click step: rank correlation -0.86, n = 14); with the penalty the solution is not ring-shaped. Text model: digits lie on a line in numeric order, letters show no alphabet order, frequent bytes sit nearer the centre (rank correlation -0.44) |
+
 ## 3. Running it
 
 ### Run order for free Colab (most decision-changing first)
@@ -175,6 +207,7 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | 2 | `G9 G10` | Do cheap complex weights hold in a bigger transformer, and on real text against ternary real (the iFairy question)? | 6-9 h |
 | 3 | `G1` | Does mixing help on real text once the plateau-aware rule and a reference model are used? | 4-6 h |
 | 4 | `G4 G5 G6 G7 G8` | Complex-number results at GPU size (mostly confirmatory) | 5-8 h |
+| 4b | `G12 G13 G14` | Physics / wave constraints, digit-wave priors, embedding geometry | 3-5 h |
 | 5 | `G11` | Loss-surface shape: understanding, not a speed-up | 2-4 h |
 | 6 | `G3` | Merging skill fine-tunes of GPT-2 | 3-5 h |
 

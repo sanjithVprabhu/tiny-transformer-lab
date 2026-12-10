@@ -65,6 +65,8 @@ def smokes(prof):
         ("G8", "cheap_math.py", ["--arm", "C-conj-potri", "--steps", "50"], 50),
         ("G10", "text_cheap.py", ["--arm", "cplx-potri"] + c["G10ARGS"][:-1] + ["30", "--eval_every", "30", "--eval_batches", "2"], 30),
         ("G11", "landscape.py", ["--task", "modadd", "--arch", "cplx-rope-cmul", "--wq", "potri"] + c["G11ARGS"][:-1] + ["20", "--probe_every", "20", "--power_iters", "3", "--hutch", "2", "--grid", "3"], 20),
+        ("G12", "physics_wave.py", ["--arm", "ring-sphere", "--steps", "50"], 50),
+        ("G13", "physics_tf.py", ["--arm", "ring", "--d", d5] + c["G13ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
         ("G1", "mix_text.py", ["--arm", "uniform", "--size", g1, "--steps", "30", "--eval_every", "30", "--name", "smoke"], 30),
     ] + ([
         ("G3", "merge_lm.py", ["--stage", "finetune", "--model", c["LM"], "--steps_single", "5", "--steps_all", "5", "--n_test", "5"] + c["G3ARGS"], 40),

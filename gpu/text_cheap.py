@@ -64,6 +64,9 @@ def main():
         if (s + 1) % a.eval_every == 0 or s + 1 == a.steps:
             ev = evaluate(); log.write(json.dumps({"step": s + 1, "train_loss": round(loss.item(), 4), **ev, "sec": round(time.time() - t0, 1)}) + "\n"); log.flush()
             print(name, s + 1, ev, flush=True)
+    with torch.no_grad():   # byte embedding table, for embed_geometry.py
+        tok = model.tok.weight if hasattr(model, "tok") else model.E
+        np.save(os.path.join(od, "tok_emb.npy"), (tok.detach().cpu().numpy()))
     json.dump({"val_bpb": ev, "real_params": cfg["real_params"], "steps_run": a.steps, "sec": round(time.time() - t0, 1)}, open(os.path.join(od, "final.json"), "w"), indent=1)
 
 if __name__ == "__main__":

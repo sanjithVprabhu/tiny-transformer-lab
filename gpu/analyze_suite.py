@@ -136,6 +136,30 @@ else:
         v = g11[k]; out.append(f"| {k[0]} | {k[1]} | {np.mean([max(r['top_eig'] for r in x) for x in v]):.1f} | {np.mean([x[-1]['top_eig'] for x in v]):.1f} | {np.mean([x[-1]['trace'] for x in v]):.0f} | {np.mean([x[-1]['test_acc'] for x in v]):.2f} |")
     out += ["", "Read: curvature against test accuracy over training (probes.jsonl) shows the plateau and the click; slice.npz is the 2-D surface. Question: is the rounded complex model's valley flatter on modadd than on plain addition?", ""]
 
+# ---------------- G12 ----------------
+g12 = {}
+for f in glob.glob(f"{R}/g12_*/final.json"):
+    x = load(f); g12.setdefault((x["p"], x["pen"], x["arm"]), []).append(x)
+out += ["## G12: physics / wave-function constraints (steps to 99%, a + b mod p)", ""]
+if not g12: out += ["Not run yet.", ""]
+else:
+    out += ["| p | Output penalty | Arm | Steps per seed | Median |", "| --- | --- | --- | --- | --- |"]
+    for k in sorted(g12):
+        v = sorted(g12[k], key=lambda x: x["seed"]); out.append(f"| {k[0]} | {k[1]} | {k[2]} | {[x['hit'] for x in v]} | {np.median([x['hit'] or x['steps_run'] for x in v]):.0f} |")
+    out += ["", "Read: each arm against R at the same p and penalty. Kill: a constraint is worth keeping if it beats R on most seeds; box-L1 against ring-L1 tests whether the boundary condition must match the task.", ""]
+
+# ---------------- G13 ----------------
+g13 = {}
+for f in glob.glob(f"{R}/g13_*/final.json"):
+    x = load(f); g13.setdefault((x["task"], x["arm"]), []).append(x)
+out += ["## G13: wave priors on the transformer's digit embeddings (steps to 95% / 99%)", ""]
+if not g13: out += ["Not run yet.", ""]
+else:
+    out += ["| Task | Arm | To 95% per seed | To 99% per seed |", "| --- | --- | --- | --- |"]
+    for k in sorted(g13):
+        v = sorted(g13[k], key=lambda x: x["seed"]); out.append(f"| {k[0]} | {k[1]} | {[x['hit95'] for x in v]} | {[x['hit99'] for x in v]} |")
+    out += ["", "Kill: ring, box or sphere is worth keeping if it reaches 95% sooner than free on most seeds. Geometry of all saved embeddings: results/GEOMETRY.md (G14).", ""]
+
 # ---------------- G3 ----------------
 out += ["## G3: merging single-skill fine-tunes of a pretrained LM", ""]
 g3dirs = sorted(glob.glob(f"{R}/g3_*_s*"))
