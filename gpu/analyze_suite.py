@@ -160,6 +160,34 @@ else:
         v = sorted(g13[k], key=lambda x: x["seed"]); out.append(f"| {k[0]} | {k[1]} | {[x['hit95'] for x in v]} | {[x['hit99'] for x in v]} |")
     out += ["", "Kill: ring, box or sphere is worth keeping if it reaches 95% sooner than free on most seeds. Geometry of all saved embeddings: results/GEOMETRY.md (G14).", ""]
 
+# ---------------- G15 ----------------
+g15c, g15w = {}, {}
+for f in glob.glob(f"{R}/g12_collapse*/final.json"):
+    x = load(f); k = re.search(r"g12_(collapse\d+\w*?)_pen", f)[1]; g15c.setdefault(k, []).append(x)
+for f in glob.glob(f"{R}/g12_*_d*_s*/final.json"):
+    x = load(f); m = re.search(r"g12_(\w+?)_pen[\d.]+_p\d+_d(\d+)_s", f)
+    if m: g15w.setdefault((m[1], int(m[2])), []).append(x)
+out += ["## G15: collapse onto a few waves, width, phase grids", ""]
+if not (g15c or g15w): out += ["Not run yet.", ""]
+else:
+    out += ["| Collapse arm (step, which waves) | Steps to 99% per seed |", "| --- | --- |"] + [f"| {k} | {sorted(x['hit'] for x in v if x['hit'])} |" for k, v in sorted(g15c.items())] + [""]
+    out += ["| Width arm | d | Steps to 99% per seed | Final accuracy |", "| --- | --- | --- | --- |"] + [f"| {k[0]} | {k[1]} | {[x['hit'] for x in v]} | {[round(x['final_test_acc'], 2) for x in v]} |" for k, v in sorted(g15w.items())] + [""]
+    out += ["Phase-grid (PSK) arms are in the G8 table (C-psk8, C-conj-psk16, ...). Wave probes: results/quantum_probe.json.", ""]
+
+# ---------------- G17 ----------------
+g17 = {}
+for f in glob.glob(f"{R}/g17_*/final.json"):
+    x = load(f)
+    if not x.get("skipped"): g17.setdefault((x["d"], x["arm"]), []).append(x)
+out += ["## G17: number tokens as waves (helix) vs pre-trained GPT-2 embeddings vs from scratch", ""]
+if not g17: out += ["Not run yet.", ""]
+else:
+    out += ["| d | Arm | To 95% per seed | To 99% per seed | Final accuracy |", "| --- | --- | --- | --- | --- |"]
+    for k in sorted(g17):
+        v = sorted(g17[k], key=lambda x: x["seed"]); out.append(f"| {k[0]} | {k[1]} | {[x['hit95'] for x in v]} | {[x['hit99'] for x in v]} | {[x['final_test_acc'] for x in v]} |")
+    out += ["", "Kill: helix-lock or helix-init is worth pursuing if it reaches 95% sooner than free on every seed; the strong result is matching 'pretrained'.", ""]
+out += ["G16 (pretrained LLM geometry): results/G16_LLM_GEOMETRY.md. G18 (inference benchmark): results/INFERENCE.md.", ""]
+
 # ---------------- G3 ----------------
 out += ["## G3: merging single-skill fine-tunes of a pretrained LM", ""]
 g3dirs = sorted(glob.glob(f"{R}/g3_*_s*"))

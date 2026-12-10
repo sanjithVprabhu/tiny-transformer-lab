@@ -17,6 +17,8 @@ Arms (--arm):
   C-potri      complex, real and imaginary parts each s * (0 or +-2^e) separately    = 4 shifts + 2 adds
   C-conj, C-conj-fairy, C-conj-pot4, C-conj-potri
                the same weights with the conjugate-mirror readout of G7 (logits_c = Re(z . conj E_c))
+  C-psk8, C-psk16 (+ C-conj-*): phase rounded to 8 or 16 directions (radio PSK; {+-1,+-i} is QPSK), one length
+  C-conj-apsk8/16: 8 or 16 directions times a power-of-two length (APSK)
 --pen adds the output-size penalty (pen * mean logit^2).
 Note: the hidden layer squares an activation (x * x). That multiply is activation x activation and stays;
 only weight multiplies are made cheap here, which is where almost all of a transformer's multiplies are.
@@ -46,6 +48,10 @@ def quant(w, mode):
     unit = torch.polar(torch.ones_like(k), k * (np.pi / 2))
     unit = torch.complex(torch.round(unit.real), torch.round(unit.imag))          # exact {1, i, -1, -i}
     if mode == "fairy": s = w.abs().mean().detach(); return ste(w, s * unit)
+    if mode.startswith("psk") or mode.startswith("apsk"):   # phase on a grid of M directions (radio PSK); apsk: power-of-two length too
+        M = int(mode.lstrip("aps").lstrip("k")); ph = torch.round(torch.angle(w) / (2 * np.pi / M)) * (2 * np.pi / M)
+        if mode.startswith("apsk"): s = w.abs().max().detach(); return ste(w, torch.polar(pot(w.abs(), s, False), ph))
+        s = w.abs().mean().detach(); return ste(w, s * torch.polar(torch.ones_like(ph), ph))
     if mode == "fairy2":   # iFairy's scaling: one scale for weights sent to +-1, another for those sent to +-i
         on_re = (unit.imag == 0)
         a = w.abs()
@@ -78,10 +84,11 @@ class Net(nn.Module):
         return o.real if o.is_complex() else o
     def n_real(s): return sum(q.numel() * (2 if q.is_complex() else 1) for q in s.parameters())
 
-BITS = {"float": "fp32", "fairy2": 2, "pot": 4, "tern": 1.58, "fairy": 2, "pot4": 5, "potri": 9}   # bits per stored weight (complex: per complex number)
+BITS = {"psk8": 3, "psk16": 4, "apsk8": 6, "apsk16": 7, "float": "fp32", "fairy2": 2, "pot": 4, "tern": 1.58, "fairy": 2, "pot4": 5, "potri": 9}   # bits per stored weight (complex: per complex number)
 
 def main():
-    arms = ["R", "R-pot", "R-tern", "C", "C-fairy", "C-pot4", "C-potri", "C-conj", "C-conj-fairy", "C-conj-pot4", "C-conj-potri"]
+    arms = ["R", "R-pot", "R-tern", "C", "C-fairy", "C-pot4", "C-potri", "C-conj", "C-conj-fairy", "C-conj-pot4", "C-conj-potri",
+            "C-psk8", "C-psk16", "C-conj-psk8", "C-conj-psk16", "C-conj-apsk8", "C-conj-apsk16"]
     ap = argparse.ArgumentParser(); ap.add_argument("--arm", default="R-pot", choices=arms)
     ap.add_argument("--p", type=int, default=59); ap.add_argument("--seed", type=int, default=0); ap.add_argument("--pen", type=float, default=0.0)
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=1.0)

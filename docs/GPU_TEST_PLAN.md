@@ -197,6 +197,41 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Use | descriptive; output results/GEOMETRY.md and geometry_trajectories.json |
 | CPU result | every trained small network ends on a sphere (distance from centre varies 1-4%); without the output penalty the numbers form rings (ring fit 0.92-1.0 vs about 0 shuffled), and the ring fit rises steadily long before the click (ring fit at step 1000 vs click step: rank correlation -0.86, n = 14); with the penalty the solution is not ring-shaped. Text model: digits lie on a line in numeric order, letters show no alphabet order, frequent bytes sit nearer the centre (rank correlation -0.44) |
 
+### G15: waves read as physics (`physics_wave.py` collapse / width, `cheap_math.py` PSK arms, `quantum_probe.py`)
+
+| Item | Setting |
+| --- | --- |
+| Questions | (a) "Measure then collapse": free embeddings until step S, then kept to their K = 5 strongest waves; is it the band or the choice of waves that helps (controls: 5 random, 5 weakest)? (b) Mode counting: each wave needs 2 dimensions; below what width does learning fail? (c) Phase grids: complex weights rounded to 8 or 16 directions (radio PSK) or directions x power-of-two lengths (APSK), against {+-1, +-i} (QPSK). (d) Probes: is the output an interference pattern in (a + b - c), using the embedding's own frequencies; is "add b" a rotation (unitary)? |
+| Seeds | 5 |
+| Kill criterion | collapse at step 100 or 300 beats free (R) on every seed; measured beats random on most seeds for "measurement" to matter |
+| CPU result (p 59, 3 seeds, no penalty) | collapse at 100: 600-700 (measured), 700-800 (random), 700 (weakest); at 300: 900-1000 / 1000-1100 / 1100; at 1000: 1600 / 1700-1900 / 1800-1900; free 3300-4900. So locking into ANY few waves early does most of the work, the measured waves add about 10%. Width (output penalty on): fails below d = 8-12 (d 2-6 stall at 9-91%). PSK with mirror readout: QPSK 1000, 8-PSK 700-1400, 16-PSK 1000-1200, 8-APSK 700-800 (float 700-1200). Probes: 96.5-99.7% of logit variance is a function of (a + b - c) mod p (untrained 0), the output uses the same 5 frequencies as the embedding (5 of 5), peak at the answer; the shift is closer to a rotation than untrained (unitarity error 0.8-1.05 vs 2.2-2.7) but not exact |
+
+### G16: geometry of real pretrained LLMs (`llm_geometry.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Do GPT-2, GPT-2 medium, Pythia-160M and Qwen2.5-0.5B show the same geometry: all tokens on a sphere, frequent tokens nearer the centre, numbers on a helix (a line plus period 2 / 5 / 10 / 100 circles), days and months on rings? When during Pythia's training (steps 1k, 8k, 32k, 143k) does it form? |
+| Use | descriptive; needs only downloads (no training) |
+
+### G17: number tokens as waves in an LLM-style model (`llm_numbers.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | In the single-token number setting of Zhou et al. (numbers 0-520, a + b with a, b <= 260), does a hand-built helix embedding give the same rescue as GPT-2's pre-trained embeddings, and does "collapse" (learn, then lock to the K strongest waves) help? Related: FoNE (Zhou et al., ICLR 2026) already shows Fourier number embeddings train much faster from scratch; helix-init / helix-lock reproduce that idea, collapse and the pretrained comparison are the new parts |
+| Arms | free, pretrained (GPT-2 number rows), helix-init, helix-lock, collapse (K = 10 cosine waves at step 500), sphere |
+| Size | colab: d 256, 4 layers; full: d 768, 6 layers, 12 heads; cpu: d 128, 2 layers |
+| Metric | steps to 95% / 99% exact answers on 20% held-out pairs |
+| Kill criterion | helix-init or helix-lock beats free on every seed; matching pretrained is the strong result |
+| CPU result (d 128, 2 layers) | see the table in docs/RESULTS or results/SUITE_SUMMARY.md: free 59% after 8000 steps; helix-init 95% at 500, 99% at 750 |
+
+### G18: inference benchmark (`infer_bench.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | For every saved model: accuracy re-measured, weights checked to really be in their cheap set after export, parameter count, memory as fp32 and packed at the stored bit width, latency (batch 1), throughput (batch 256), greedy generation speed |
+| Note | rounded weights run through float kernels, so speed equals the float models'; packed size is what a shift / swap engine would load |
+| Output | results/INFERENCE.md, results/inference.json |
+
 ## 3. Running it
 
 ### Run order for free Colab (most decision-changing first)
@@ -204,11 +239,13 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Order | Notebook cell / command | What it decides | Approx. T4 time |
 | --- | --- | --- | --- |
 | 1 | `G2` | Does skill-aware data mixing still save steps at 100x the model size? (strongest result so far) | 3-5 h |
+| 1b | `G17 G16` | Do wave (helix) number embeddings rescue an LLM-style model like pre-trained ones, does collapse help, and do real LLMs show the sphere / helix / ring geometry? | 2-4 h |
 | 2 | `G9 G10` | Do cheap complex weights hold in a bigger transformer, and on real text against ternary real (the iFairy question)? | 6-9 h |
 | 3 | `G1` | Does mixing help on real text once the plateau-aware rule and a reference model are used? | 4-6 h |
 | 4 | `G4 G5 G6 G7 G8` | Complex-number results at GPU size (mostly confirmatory) | 5-8 h |
 | 4b | `G12 G13 G14` | Physics / wave constraints, digit-wave priors, embedding geometry | 3-5 h |
-| 5 | `G11` | Loss-surface shape: understanding, not a speed-up | 2-4 h |
+| 5 | `G15 G11` | Collapse / width / phase grids and wave probes; loss-surface shape | 3-5 h |
+| last | `G18` | Inference benchmark of every saved model (accuracy, speed, memory) | 0.5 h |
 | 6 | `G3` | Merging skill fine-tunes of GPT-2 | 3-5 h |
 
 Stop rule: if 1 and 2 both fail their kill criteria, write up the results as they stand; 3-6 are then optional.

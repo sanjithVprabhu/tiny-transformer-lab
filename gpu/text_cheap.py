@@ -54,7 +54,7 @@ def main():
                 x, y = batch(va[d], a.batch, r); tot += F.cross_entropy(logits(x).reshape(-1, 256), y.reshape(-1)).item()
             out[d] = round(tot / a.eval_batches / math.log(2), 4)        # bits per byte
         model.train(); out["mean"] = round(float(np.mean([out[d] for d in DOMAINS])), 4); return out
-    cfg = vars(a) | {"arch": arch, "wq": wq, "real_params": n_real(model)}; json.dump(cfg, open(os.path.join(od, "config.json"), "w"), indent=1)
+    cfg = vars(a) | {"kind": "text_cheap", "arch": arch, "wq": wq, "real_params": n_real(model)}; json.dump(cfg, open(os.path.join(od, "config.json"), "w"), indent=1)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=a.wd); log = open(os.path.join(od, "metrics.jsonl"), "w"); t0 = time.time()
     print(f"[{name}] {cfg['real_params']/1e6:.2f}M real params", flush=True)
     for s in range(a.steps):
@@ -65,8 +65,10 @@ def main():
             ev = evaluate(); log.write(json.dumps({"step": s + 1, "train_loss": round(loss.item(), 4), **ev, "sec": round(time.time() - t0, 1)}) + "\n"); log.flush()
             print(name, s + 1, ev, flush=True)
     with torch.no_grad():   # byte embedding table, for embed_geometry.py
-        tok = model.tok.weight if hasattr(model, "tok") else model.E
-        np.save(os.path.join(od, "tok_emb.npy"), (tok.detach().cpu().numpy()))
+        tok = model.tok.weight if hasattr(model, "tok") else model.table()
+        tok = torch.cat([tok.real, tok.imag], 1) if tok.is_complex() else tok
+        np.save(os.path.join(od, "tok_emb.npy"), tok.detach().float().cpu().numpy())
+    torch.save(model.state_dict(), os.path.join(od, "model.pt"))   # for infer_bench.py
     json.dump({"val_bpb": ev, "real_params": cfg["real_params"], "steps_run": a.steps, "sec": round(time.time() - t0, 1)}, open(os.path.join(od, "final.json"), "w"), indent=1)
 
 if __name__ == "__main__":

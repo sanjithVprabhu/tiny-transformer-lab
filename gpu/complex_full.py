@@ -134,7 +134,7 @@ def main():
     if a.wq != "float":
         assert (a.wq in ("pot", "tern")) == a.arch.startswith("real"), "pot/tern are for real models, fairy/pot4/potri for complex"
         round_weights(model, a.wq, a.wq_scope)
-    cfg = vars(a) | {"real_params": n_real(model), "width": getattr(model.blocks[0].n1, "g", None).numel() if a.arch.startswith("cplx") else a.d}
+    cfg = vars(a) | {"kind": "complex_full", "real_params": n_real(model), "width": getattr(model.blocks[0].n1, "g", None).numel() if a.arch.startswith("cplx") else a.d}
     json.dump(cfg, open(os.path.join(od, "config.json"), "w"), indent=1)
     amp = S.amp(dev) if a.arch.startswith("real") else contextlib.nullcontext()          # complex tensors stay fp32
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=a.wd); log = open(os.path.join(od, "metrics.jsonl"), "w")
@@ -155,6 +155,7 @@ def main():
             log.write(json.dumps({"step": s + 1, "loss": round(loss.item(), 4), "train_acc": tr, "test_acc": acc, "sec": round(time.time() - t0, 1)}) + "\n"); log.flush()
             print(name, s + 1, round(loss.item(), 3), tr, acc, flush=True)
             if acc >= a.target: hit = s + 1; break
+    torch.save(model.state_dict(), os.path.join(od, "model.pt"))   # for infer_bench.py
     json.dump({"hit": hit, "final_test_acc": acc, "real_params": cfg["real_params"], "steps_run": s + 1, "sec": round(time.time() - t0, 1)}, open(os.path.join(od, "final.json"), "w"), indent=1)
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ Several GPUs: --gpus 0,1 spreads runs across them.
 """
 import argparse, os, subprocess, sys, time
 
-TESTS_DEFAULT = ["G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G14", "G11", "G3"]
+TESTS_DEFAULT = ["G2", "G17", "G16", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
 PY = sys.executable
 
 def gpu_memory_gb():
@@ -36,17 +36,17 @@ def profile_settings(p):
                     G5ARCH="real-gelu real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=384,
                     G9TASKS="modadd clock weekday plain".split(), G9ALL="potri fairy pot4".split(),
                     G10ARGS="--d 384 --layers 6 --ctx 256 --steps 20000".split(), G11ARGS="--d 256 --layers 4 --steps 6000".split(),
-                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G3=True)
+                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "768", "--layers", "6", "--heads", "12"], G3=True)
     s = dict(SEEDS=[0, 1, 2], G2SIZE="small", G1SIZE="small", G1STEPS=5000, G4TASKS="modadd clock plain".split(), G4FFN="gelu bilinear cglu".split(),
              LM="gpt2", G5TASKS="modadd weekday plain".split(), G5ARCH="real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=256,
              G9TASKS="modadd plain".split(), G9ALL=["potri"], G10ARGS="--d 256 --layers 4 --ctx 128 --steps 5000".split(),
-             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G3=True)
+             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "256", "--layers", "4"], G3=True)
     if p == "small": s["G3ARGS"] = ["--delta_dtype", "fp16", "--batch", "16"]
     if p == "cpu":   # no GPU: the sizes the original CPU experiments used (hours, not days); G3 (GPT-2) is left out
         s.update(G2SIZE="tiny", G1SIZE="tiny", G1STEPS=2000, G4TASKS="modadd plain".split(), G4ARGS="--d 64 --layers 2 --steps 6000".split(),
                  G5TASKS="modadd plain".split(), G5ARCH="real-swiglu cplx-rope-cmul".split(), G5D=64, G5ARGS="--layers 2 --steps 6000 --eval_every 250".split(),
                  G9TASKS="modadd plain".split(), G10ARGS="--d 64 --layers 2 --ctx 64 --batch 32 --steps 2000".split(),
-                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G13ARGS="--layers 2 --steps 6000".split(), G3=False)
+                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G13ARGS="--layers 2 --steps 6000".split(), G17ARGS="--d 128 --layers 2 --steps 8000".split(), G3=False)
     return s
 
 def jobs_for(T, c):
@@ -127,6 +127,26 @@ def jobs_for(T, c):
                     yield f"g13_{t}_{ar}_s{s}", ["physics_tf.py", "--task", t, "--arm", ar, "--d", str(c["G5D"]), "--seed", str(s)] + c["G13ARGS"], None, 0
     elif T == "G14":  # embedding geometry of every saved table (G12, G13, G10 text models): run after them
         yield "g14_geometry", ["embed_geometry.py", "results"], "@never", 0
+    elif T == "G15":  # waves read as physics: collapse onto measured / random / weakest modes, width (mode counting), phase-grid weights, probes
+        for s in range(5):
+            for S_ in ("100", "300", "1000"):
+                for mode in ("measured", "random", "weakest"):
+                    yield f"g15_collapse{S_}{mode}_s{s}", ["physics_wave.py", "--arm", "collapse", "--collapse_at", S_, "--collapse_mode", mode, "--seed", str(s)], None, 0
+            for dd in ("2", "4", "6", "8", "12", "16"):
+                yield f"g15_width_R_d{dd}_s{s}", ["physics_wave.py", "--arm", "R", "--pen", "0.1", "--d", dd, "--seed", str(s)], None, 0
+                yield f"g15_width_ring_d{dd}_s{s}", ["physics_wave.py", "--arm", "ring-L1", "--d", dd, "--seed", str(s)], None, 0
+            for ar in ("C-psk8", "C-psk16", "C-conj-psk8", "C-conj-psk16", "C-conj-apsk8", "C-conj-apsk16"):
+                for pen in ("0.0", "0.1"): yield f"g15_{ar}_pen{pen}_s{s}", ["cheap_math.py", "--arm", ar, "--pen", pen, "--seed", str(s)], None, 0
+        yield "g15_quantum_probe", ["quantum_probe.py", "--g12", "results", "--out", "results", "--seeds", "5"], "@never", 1
+    elif T == "G16":  # geometry of real pretrained LLMs' token embeddings (download only, no training)
+        yield "g16_llm_geometry", ["llm_geometry.py", "--out", "results"] + (["--models", "gpt2,EleutherAI/pythia-160m"] if c["G3"] is False else []), "@never", 0
+    elif T == "G17":  # LLM-style number tokens: helix (wave) embeddings vs pre-trained GPT-2 embeddings vs from scratch
+        for s in S:
+            for ar in ("free", "pretrained", "helix-init", "helix-lock", "collapse", "sphere"):
+                if ar == "pretrained" and not c["G3"]: continue
+                yield f"g17_{ar}_s{s}", ["llm_numbers.py", "--arm", ar, "--seed", str(s)] + c["G17ARGS"], None, 0
+    elif T == "G18":  # inference benchmark of every saved model: accuracy, latency, throughput, generation speed, memory
+        yield "g18_infer_bench", ["infer_bench.py", "results"], "@never", 0
     elif T == "G3":   # stages depend on each other: each its own group, one at a time
         if not c["G3"]: print("G3 (GPT-2 merging) is left out without a GPU: a 124M-parameter model is too slow on a CPU."); return
         lm = c["LM"]; g = 0
@@ -167,8 +187,12 @@ def prefetch(c):
     print("Data set (prose / code / maths) ...", flush=True)
     if subprocess.call([PY, "prepare_data.py"]) != 0: subprocess.call([PY, "prepare_data.py", "--local"])
     if c["G3"]:
-        print(f"GPT-2 weights ({c['LM']}) for G3 ...", flush=True)
-        subprocess.call([PY, "-c", f"from transformers import GPT2LMHeadModel; GPT2LMHeadModel.from_pretrained('{c['LM']}'); print('ok')"])
+        print(f"GPT-2 weights ({c['LM']}) for G3 and G17 ...", flush=True)
+        subprocess.call([PY, "-c", f"from transformers import GPT2LMHeadModel, GPT2TokenizerFast; GPT2LMHeadModel.from_pretrained('{c['LM']}'); GPT2LMHeadModel.from_pretrained('gpt2'); GPT2TokenizerFast.from_pretrained('gpt2'); print('ok')"])
+    print("Pretrained models for G16 (embedding geometry) ...", flush=True)
+    subprocess.call([PY, "-c", "from transformers import AutoTokenizer, AutoModelForCausalLM\n"
+                     "for m, r in [('gpt2', None), ('gpt2-medium', None), ('EleutherAI/pythia-160m', None), ('Qwen/Qwen2.5-0.5B', None)] + [('EleutherAI/pythia-160m', s) for s in ('step1000', 'step8000', 'step32000', 'step143000')]:\n"
+                     "    kw = {'revision': r} if r else {}\n    AutoTokenizer.from_pretrained(m, **kw); AutoModelForCausalLM.from_pretrained(m, **kw); print('ok', m, r or '')"])
     print("Done. From now on you can run with --offline.")
 
 def main():

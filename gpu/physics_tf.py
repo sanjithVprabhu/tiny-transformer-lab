@@ -66,6 +66,8 @@ def main():
     with torch.no_grad(): full = model.tok.weight.detach().float().cpu().numpy()
     np.savez_compressed(os.path.join(od, "emb.npz"), E=np.stack(snaps), steps=np.array([c[0] for c in curve]), acc=np.array([c[1] for c in curve]), full=full)
     res = {"task": a.task, "arm": a.arm, "seed": a.seed, "hit95": hit95, "hit99": hit99, "final_test_acc": curve[-1][1], "steps_run": s + 1, "sec": round(time.time() - t0, 1), "curve": curve}
+    torch.save(model.state_dict(), os.path.join(od, "model.pt"))   # for infer_bench.py
+    json.dump({"kind": "physics_tf", "task": a.task, "arm": a.arm, "d": a.d, "layers": a.layers, "heads": a.heads, "seed": a.seed}, open(os.path.join(od, "config.json"), "w"))
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":
