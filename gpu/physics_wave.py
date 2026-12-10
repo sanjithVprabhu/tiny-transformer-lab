@@ -131,7 +131,7 @@ def main():
     if a.arm == "adaptive":
         from adaptive_band import AdaptiveBand
         band = AdaptiveBand(net.B, net.kk, warmup=a.warmup, check=a.check, cover=a.cover, patience=a.patience, score=a.score, min_alive=a.min_waves)
-    hit = None; t0 = time.time(); acc = 0.0; curve, snaps = [], []
+    hit = None; t0 = time.time(); acc = 0.0; curve, snaps, dial_traj = [], [], []
     for s in range(a.steps):
         if a.arm == "collapse" and s == a.collapse_at: kept = net.collapse(a.collapse_mode, a.seed, gpow)
         lo = net(A[tr], B[tr]); loss = nn.functional.cross_entropy(lo, Y[tr]) + a.pen * (lo ** 2).mean() + a.lam * net.reg()
@@ -150,6 +150,7 @@ def main():
         if (s + 1) % a.snap_every == 0:
             with torch.no_grad():
                 acc = (net(A[te], B[te]).argmax(-1) == Y[te]).float().mean().item(); curve.append([s + 1, round(acc, 4)]); snaps.append(net.emb().detach().cpu().numpy().astype(np.float32))
+                if a.arm == "tuner": dial_traj.append([s + 1, [round(float(2 * np.pi / w), 3) for w in net.w.detach().abs().clamp_min(1e-6).cpu()]])
             if acc >= 0.99:
                 hit = hit or s + 1
                 if s + 1 >= hit + 1000: break        # keep 1000 steps past the click so the settled geometry is recorded too
@@ -157,7 +158,7 @@ def main():
         with torch.no_grad(): acc = (net(A[te], B[te]).argmax(-1) == Y[te]).float().mean().item(); curve.append([s + 1, round(acc, 4)]); snaps.append(net.emb().detach().cpu().numpy().astype(np.float32))
     np.savez_compressed(os.path.join(od, "emb.npz"), E=np.stack(snaps), steps=np.array([c[0] for c in curve]), acc=np.array([c[1] for c in curve]))
     res = {"arm": a.arm, "pen": a.pen, "p": a.p, "seed": a.seed, "hit": hit, "final_test_acc": acc, "steps_run": s + 1, "sec": round(time.time() - t0, 1), "d": a.d, "kept_freqs": band.kept() if a.arm == "adaptive" else kept, "sphere": a.sphere, "wq": a.wq, "score": a.score, "min_waves": a.min_waves, "collapse_mode": a.collapse_mode if a.arm == "collapse" else None,
-           "tuner_periods": sorted([round(float(2 * np.pi / w.abs().clamp_min(1e-6) ), 2) for w in net.w.detach().cpu()]) if a.arm == "tuner" else None, "band_log": band.log if a.arm == "adaptive" else None, "curve": curve}
+           "tuner_periods": sorted([round(float(2 * np.pi / w.abs().clamp_min(1e-6) ), 2) for w in net.w.detach().cpu()]) if a.arm == "tuner" else None, "dial_traj": dial_traj or None, "band_log": band.log if a.arm == "adaptive" else None, "curve": curve}
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":

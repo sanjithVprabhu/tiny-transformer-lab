@@ -285,3 +285,6 @@ else:
         out += ["", "Kill criterion: plateau or excess reaches uniform's final loss >= 15% sooner on most seeds without ending worse.", ""]
 
 open(f"{R}/SUITE_SUMMARY.md", "w").write("\n".join(out)); print("\n".join(out))
+import subprocess   # pre-registered predictions (docs/GPU_PREDICTIONS.md) checked against the same results
+subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "predictions.py"), R], stdout=subprocess.DEVNULL)
+print(f"Predictions: {R}/PREDICTIONS.md")

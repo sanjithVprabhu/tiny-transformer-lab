@@ -2,7 +2,7 @@
 
 Which hypotheses from the CPU study still need testing, which do not, and the exact conditions for each GPU test.
 Everything runs from `gpu/` with `bash run_suite.sh [TESTS] [PROFILE]`, or from `gpu/colab_suite.ipynb` on free Colab.
-Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SUITE_SUMMARY.md` with a verdict per kill criterion.
+Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SUITE_SUMMARY.md` with a verdict per kill criterion and `results/PREDICTIONS.md`, the pre-registered predictions of [GPU_PREDICTIONS.md](GPU_PREDICTIONS.md) checked against the runs.
 
 ## 1. All hypotheses: test or not
 

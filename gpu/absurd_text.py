@@ -61,6 +61,8 @@ class RopeGPT(nn.Module):
         for b in s.blocks: h = b(h)
         return s.head(s.ln(h))
 
+def ctx_ln2(): return math.log(2)
+
 def batch(src, n, ctx, g):
     i = torch.randint(0, len(src) - ctx - 1, (n,), generator=g); idx = i[:, None] + torch.arange(ctx + 1)
     w = src[idx]; return w[:, :-1], w[:, 1:]
@@ -160,9 +162,15 @@ def main():
         elif a.arm == "junk+labels": loss = kd(J.make("junk", a.batch // 2, a.ctx)) + lab(a.batch // 2)
         else: loss = kd(J.make(a.arm, a.batch, a.ctx))
         opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(st.parameters(), 1.0); opt.step()
-        if (s + 1) % 100 == 0: curve.append([s + 1, bpb(st, va, a.ctx)])
+        if (s + 1) % 100 == 0:
+            row = [s + 1, bpb(st, va, a.ctx)]
+            if pinfo["val_bpb"] is not None:   # diagnostic: how close the student's predictions on REAL text are to the parent's (KL, bits per byte)
+                with torch.no_grad():
+                    xv = batch(va, 32, a.ctx, torch.Generator().manual_seed(0))[0].to(dev); st.eval()
+                    row.append(round(F.kl_div(F.log_softmax(st(xv), -1).reshape(-1, 256), F.log_softmax(par(xv), -1).reshape(-1, 256), log_target=True, reduction="batchmean").item() / ctx_ln2(), 4)); st.train()
+            curve.append(row)
     res = {"pos": a.pos, "pos_periods": sorted(round(float(2 * math.pi / w), 2) for w in st.w.detach().abs().cpu()) if a.pos != "free" else None, "pcs": a.pcs, "pc_var": pc_var, "arm": a.arm, "init": a.init, "T": a.T, "seed": a.seed, "parent_bpb": pinfo["val_bpb"], "final_bpb": curve[-1][1], "best_bpb": min(c[1] for c in curve),
-           "steps_to_parent_plus_0.3": next((c[0] for c in curve if c[1] <= pinfo["val_bpb"] + 0.3), None) if pinfo["val_bpb"] else None, "sec": round(time.time() - t0, 1), "curve": curve}
+           "final_kl_to_parent": curve[-1][2] if len(curve[-1]) > 2 else None, "curve_cols": ["step", "val_bpb", "kl_to_parent_bits_per_byte"], "steps_to_parent_plus_0.3": next((c[0] for c in curve if c[1] <= pinfo["val_bpb"] + 0.3), None) if pinfo["val_bpb"] else None, "sec": round(time.time() - t0, 1), "curve": curve}
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":

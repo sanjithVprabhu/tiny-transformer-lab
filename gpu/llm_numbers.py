@@ -110,7 +110,7 @@ def main():
     cfg = {"kind": "llm_numbers", "arm": a.arm, "cover": a.cover, "patience": a.patience, "d": a.d, "layers": a.layers, "heads": a.heads, "seed": a.seed, "K": a.K, "basis": a.basis, "score": a.score, "J": a.J, "tinit": a.tinit, "w_lr": a.w_lr}
     model = build(cfg, pretrained_rows() if a.arm == "pretrained" else None).to(dev); Xtr, ytr, Xte, yte = data(a.seed); g = torch.Generator().manual_seed(a.seed)
     groups = [{"params": [q for nm, q in model.named_parameters() if nm != "w"]}] + ([{"params": [model.w], "lr": a.w_lr, "weight_decay": 0.0, "dial": True}] if a.arm == "tuner" and a.w_lr > 0 else [])
-    opt = torch.optim.AdamW(groups, lr=a.lr, betas=(0.9, 0.98), weight_decay=a.wd); hit95 = hit99 = kept = None; curve = []; t0 = time.time()
+    opt = torch.optim.AdamW(groups, lr=a.lr, betas=(0.9, 0.98), weight_decay=a.wd); hit95 = hit99 = kept = None; curve = []; dial_traj = []; t0 = time.time()
     if a.arm == "tuner" and a.w_lr == 0: model.w.requires_grad_(False)     # frozen dials = fixed random Fourier features (control)
     if a.arm == "adaptive":
         from adaptive_band import AdaptiveBand, EigenBand
@@ -126,13 +126,14 @@ def main():
         if a.arm == "adaptive": band.step(model.E.data[:N], s + 1); band.project(model.E.data[:N])
         if (s + 1) % a.eval_every == 0:
             model.eval(); acc = accuracy(model, Xte, yte, dev); model.train(); curve.append([s + 1, round(acc, 4)])
+            if a.arm == "tuner": dial_traj.append([s + 1, [round(float(2 * math.pi / w), 3) for w in model.w.detach().abs().clamp_min(1e-6).cpu()]])   # do the dials lock before or after the click?
             hit95 = hit95 or (s + 1 if acc >= 0.95 else None); hit99 = hit99 or (s + 1 if acc >= 0.99 else None)
             if hit99 and s + 1 >= hit99 + 1000: break
     if not curve: model.eval(); curve.append([s + 1, round(accuracy(model, Xte, yte, dev), 4)]); model.train()   # run shorter than one eval interval
     torch.save(model.state_dict(), os.path.join(od, "model.pt")); json.dump(cfg, open(os.path.join(od, "config.json"), "w"))
     with torch.no_grad(): np.save(os.path.join(od, "num_emb.npy"), model.emb()[:N].cpu().numpy())
     res = {**cfg, "hit95": hit95, "hit99": hit99, "final_test_acc": curve[-1][1], "steps_run": s + 1, "kept_waves": band.kept() if a.arm == "adaptive" else kept, "band_log": band.log if a.arm == "adaptive" else None, "sec": round(time.time() - t0, 1), "curve": curve,
-           **({"tuner_T0": [round(t, 2) for t in model.T0], "tuner_T": [round(float(2 * math.pi / w.abs().clamp_min(1e-6)), 2) for w in model.w.detach().cpu()]} if a.arm == "tuner" else {})}
+           **({"tuner_T0": [round(t, 2) for t in model.T0], "tuner_T": [round(float(2 * math.pi / w.abs().clamp_min(1e-6)), 2) for w in model.w.detach().cpu()], "dial_traj": dial_traj} if a.arm == "tuner" else {})}
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":

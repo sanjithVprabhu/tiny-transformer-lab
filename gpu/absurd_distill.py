@@ -87,11 +87,16 @@ def main():
         else: loss = kd(junk(a.arm, a.batch, g))
         opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(st.parameters(), 1.0); opt.step()
         if (s + 1) % 100 == 0:
-            st.eval(); acc = L.accuracy(st, Xte[ev], yte[ev], dev); st.train(); curve.append([s + 1, round(acc, 4)])
-    if not curve: st.eval(); curve.append([a.steps, round(L.accuracy(st, Xte[ev], yte[ev], dev), 4)])
+            st.eval(); acc = L.accuracy(st, Xte[ev], yte[ev], dev)
+            with torch.no_grad():   # diagnostics: does the student become the parent? answer agreement on real questions; weight distance (same architecture)
+                xe = Xte[ev].to(dev); agree = (st(xe)[:, -1, :L.N].argmax(-1) == par(xe)[:, -1, :L.N].argmax(-1)).float().mean().item()
+                sp, pp_ = dict(st.named_parameters()), dict(par.named_parameters()); ks = [k for k in sp if k in pp_ and sp[k].shape == pp_[k].shape and k != "w"]
+                wdist = (sum(((sp[k] - pp_[k]) ** 2).sum() for k in ks) / sum((pp_[k] ** 2).sum() for k in ks)).sqrt().item()
+            st.train(); curve.append([s + 1, round(acc, 4), round(agree, 4), round(wdist, 4)])
+    if not curve: st.eval(); curve.append([a.steps, round(L.accuracy(st, Xte[ev], yte[ev], dev), 4), None, None])
     hit = lambda th: next((c[0] for c in curve if c[1] >= th), None)
     res = {"pcs": a.pcs, "pc_var": pc_var, "student": a.student, "T": a.T, "steps": a.steps, "parent": a.parent, "parent_acc": pacc, "parent_wrong_frac": round(pw.float().mean().item(), 4), "arm": a.arm, "init": a.init, "seed": a.seed,
-           "hit50": hit(0.5), "hit90": hit(0.9), "hit95": hit(0.95), "final": curve[-1][1], "best": max(c[1] for c in curve), "sec": round(time.time() - t0, 1), "curve": curve}
+           "hit50": hit(0.5), "hit90": hit(0.9), "hit95": hit(0.95), "final": curve[-1][1], "best": max(c[1] for c in curve), "final_agree": curve[-1][2], "final_wdist": curve[-1][3], "sec": round(time.time() - t0, 1), "curve_cols": ["step", "test_acc", "agree_with_parent", "weight_dist_to_parent"], "curve": curve}
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":
