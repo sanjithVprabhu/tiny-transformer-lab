@@ -31,7 +31,7 @@ def helix(n):
     return torch.stack(cols, -1).float()
 
 class Tiny(nn.Module):
-    def __init__(s, arm, d, L, H, seed, K=10, pre=None, basis="dct", J=8):
+    def __init__(s, arm, d, L, H, seed, K=10, pre=None, basis="dct", J=8, tinit="random"):
         super().__init__(); torch.manual_seed(seed); s.arm, s.d, s.K = arm, d, K; s.collapsed = False
         s.E = nn.Parameter(torch.randn(V, d) * 0.02); s.pos = nn.Parameter(torch.randn(8, d) * 0.02)
         layer = nn.TransformerEncoderLayer(d, H, 4 * d, dropout=0.0, batch_first=True, norm_first=True, activation="gelu")
@@ -45,6 +45,7 @@ class Tiny(nn.Module):
         if arm == "sphere": s.scale = nn.Parameter(torch.tensor(1.0))
         if arm == "tuner":
             g = torch.Generator().manual_seed(seed + 7); T0 = torch.exp(torch.rand(J, generator=g) * math.log(N / 2)) * 2   # periods log-uniform in [2, N]
+            if tinit == "helix": T0[: len(PERIODS)] = torch.tensor(PERIODS[:J], dtype=torch.float32)          # the LLM helix periods 2, 5, 10, 100 as the first dials
             s.w = nn.Parameter(2 * math.pi / T0); s.Wt = nn.Parameter(torch.randn(2 * J + 1, d, generator=g) * 0.02); s.T0 = T0.tolist()
         if arm in ("collapse", "adaptive"):
             n = torch.arange(N, dtype=torch.float64); k = torch.arange(N, dtype=torch.float64)
@@ -85,7 +86,7 @@ def pretrained_rows():
     ids = [tok.encode(str(n)) for n in range(N)]; assert all(len(i) == 1 for i in ids), "a number is not one GPT-2 token"
     return wte[[i[0] for i in ids]].float()
 
-def build(cfg, pre=None): return Tiny(cfg["arm"], cfg["d"], cfg["layers"], cfg["heads"], cfg["seed"], cfg["K"], pre, cfg.get("basis", "dct"), cfg.get("J", 8))
+def build(cfg, pre=None): return Tiny(cfg["arm"], cfg["d"], cfg["layers"], cfg["heads"], cfg["seed"], cfg["K"], pre, cfg.get("basis", "dct"), cfg.get("J", 8), cfg.get("tinit", "random"))
 
 @torch.no_grad()
 def accuracy(model, X, y, dev, bs=4096):
@@ -99,16 +100,18 @@ def main():
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--d", type=int, default=256); ap.add_argument("--layers", type=int, default=4); ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--steps", type=int, default=20000); ap.add_argument("--batch", type=int, default=512); ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
     ap.add_argument("--collapse_at", type=int, default=500); ap.add_argument("--K", type=int, default=10); ap.add_argument("--cover", type=float, default=0.9); ap.add_argument("--patience", type=int, default=3); ap.add_argument("--warmup", type=int, default=200); ap.add_argument("--check", type=int, default=100); ap.add_argument("--eval_every", type=int, default=250)
+    ap.add_argument("--tinit", default="random", choices=["random", "helix"], help="tuner: dials start at random periods, or the first ones at 2, 5, 10, 100")
     ap.add_argument("--J", type=int, default=8); ap.add_argument("--w_lr", type=float, default=1e-2, help="tuner: learning rate of the frequency dials")
     ap.add_argument("--basis", default="dct", choices=["dct", "fourier", "eigen"], help="adaptive: waves on a line (dct), on a ring (fourier), or the table's own eigenvectors (eigen)")
     ap.add_argument("--score", default="amp", choices=["amp", "grad", "both"], help="adaptive: keep waves by occupation (amp), by gradient drive (grad, golden-rule), or either"); ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
-    name = f"g17_{a.arm}" + (str(a.collapse_at) if a.arm == "collapse" else f"-c{a.cover}p{a.patience}" + ("" if a.basis == "dct" else "-" + a.basis) + ("" if a.score == "amp" else "-" + a.score) if a.arm == "adaptive" else "") + f"_d{a.d}_L{a.layers}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
+    name = f"g17_{a.arm}" + (str(a.collapse_at) if a.arm == "collapse" else f"-c{a.cover}p{a.patience}" + ("" if a.basis == "dct" else "-" + a.basis) + ("" if a.score == "amp" else "-" + a.score) if a.arm == "adaptive" else f"J{a.J}" + ("-frozen" if a.w_lr == 0 else "" if a.w_lr == 1e-2 else f"-wlr{a.w_lr}") + ("-helix" if a.tinit == "helix" else "") if a.arm == "tuner" else "") + f"_d{a.d}_L{a.layers}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
-    cfg = {"kind": "llm_numbers", "arm": a.arm, "cover": a.cover, "patience": a.patience, "d": a.d, "layers": a.layers, "heads": a.heads, "seed": a.seed, "K": a.K, "basis": a.basis, "score": a.score, "J": a.J}
+    cfg = {"kind": "llm_numbers", "arm": a.arm, "cover": a.cover, "patience": a.patience, "d": a.d, "layers": a.layers, "heads": a.heads, "seed": a.seed, "K": a.K, "basis": a.basis, "score": a.score, "J": a.J, "tinit": a.tinit, "w_lr": a.w_lr}
     model = build(cfg, pretrained_rows() if a.arm == "pretrained" else None).to(dev); Xtr, ytr, Xte, yte = data(a.seed); g = torch.Generator().manual_seed(a.seed)
-    groups = [{"params": [q for nm, q in model.named_parameters() if nm != "w"]}] + ([{"params": [model.w], "lr": a.w_lr, "weight_decay": 0.0, "dial": True}] if a.arm == "tuner" else [])
+    groups = [{"params": [q for nm, q in model.named_parameters() if nm != "w"]}] + ([{"params": [model.w], "lr": a.w_lr, "weight_decay": 0.0, "dial": True}] if a.arm == "tuner" and a.w_lr > 0 else [])
     opt = torch.optim.AdamW(groups, lr=a.lr, betas=(0.9, 0.98), weight_decay=a.wd); hit95 = hit99 = kept = None; curve = []; t0 = time.time()
+    if a.arm == "tuner" and a.w_lr == 0: model.w.requires_grad_(False)     # frozen dials = fixed random Fourier features (control)
     if a.arm == "adaptive":
         from adaptive_band import AdaptiveBand, EigenBand
         band = EigenBand(N, a.d, warmup=a.warmup, check=a.check, cover=a.cover, patience=a.patience) if a.basis == "eigen" else \
@@ -128,7 +131,7 @@ def main():
     torch.save(model.state_dict(), os.path.join(od, "model.pt")); json.dump(cfg, open(os.path.join(od, "config.json"), "w"))
     with torch.no_grad(): np.save(os.path.join(od, "num_emb.npy"), model.emb()[:N].cpu().numpy())
     res = {**cfg, "hit95": hit95, "hit99": hit99, "final_test_acc": curve[-1][1], "steps_run": s + 1, "kept_waves": band.kept() if a.arm == "adaptive" else kept, "band_log": band.log if a.arm == "adaptive" else None, "sec": round(time.time() - t0, 1), "curve": curve,
-           **({"tuner_T0": sorted(round(t, 2) for t in model.T0), "tuner_T": sorted(round(float(2 * math.pi / w.abs().clamp_min(1e-6)), 2) for w in model.w.detach().cpu())} if a.arm == "tuner" else {})}
+           **({"tuner_T0": [round(t, 2) for t in model.T0], "tuner_T": [round(float(2 * math.pi / w.abs().clamp_min(1e-6)), 2) for w in model.w.detach().cpu()]} if a.arm == "tuner" else {})}
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":

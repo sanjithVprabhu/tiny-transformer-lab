@@ -19,7 +19,7 @@ Several GPUs: --gpus 0,1 spreads runs across them.
 """
 import argparse, os, subprocess, sys, time
 
-TESTS_DEFAULT = ["G17", "G21", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
+TESTS_DEFAULT = ["G17", "G21", "G22", "G23", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
 PY = sys.executable
 
 def gpu_memory_gb():
@@ -36,17 +36,20 @@ def profile_settings(p):
                     G5ARCH="real-gelu real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=384,
                     G9TASKS="modadd clock weekday plain".split(), G9ALL="potri fairy pot4".split(),
                     G10ARGS="--d 384 --layers 6 --ctx 256 --steps 20000".split(), G11ARGS="--d 256 --layers 4 --steps 6000".split(),
-                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "768", "--layers", "6", "--heads", "12"], G20ARGS="--d 256 --layers 6 --steps 20000 --n_train 50000 --n_test 5000 --audio speechcommands".split(), G3=True)
+                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "768", "--layers", "6", "--heads", "12"], G20ARGS="--d 256 --layers 6 --steps 20000 --n_train 50000 --n_test 5000 --audio speechcommands".split(),
+                    G22ARGS="--d 256 --layers 4 --steps 3000".split(), G23ARGS="--d 384 --layers 6 --heads 6 --ctx 256 --parent_steps 20000 --steps 5000 --batch 64".split(), G3=True)
     s = dict(SEEDS=[0, 1, 2], G2SIZE="small", G1SIZE="small", G1STEPS=5000, G4TASKS="modadd clock plain".split(), G4FFN="gelu bilinear cglu".split(),
              LM="gpt2", G5TASKS="modadd weekday plain".split(), G5ARCH="real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=256,
              G9TASKS="modadd plain".split(), G9ALL=["potri"], G10ARGS="--d 256 --layers 4 --ctx 128 --steps 5000".split(),
-             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "256", "--layers", "4"], G20ARGS="--d 128 --layers 4 --steps 6000 --n_train 20000 --n_test 2000".split(), G3=True)
+             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "256", "--layers", "4"], G20ARGS="--d 128 --layers 4 --steps 6000 --n_train 20000 --n_test 2000".split(),
+             G22ARGS="--d 128 --layers 4 --steps 2000".split(), G23ARGS="--d 256 --layers 4 --ctx 128 --parent_steps 8000 --steps 3000".split(), G3=True)
     if p == "small": s["G3ARGS"] = ["--delta_dtype", "fp16", "--batch", "16"]
     if p == "cpu":   # no GPU: the sizes the original CPU experiments used (hours, not days); G3 (GPT-2) is left out
         s.update(G2SIZE="tiny", G1SIZE="tiny", G1STEPS=2000, G4TASKS="modadd plain".split(), G4ARGS="--d 64 --layers 2 --steps 6000".split(),
                  G5TASKS="modadd plain".split(), G5ARCH="real-swiglu cplx-rope-cmul".split(), G5D=64, G5ARGS="--layers 2 --steps 6000 --eval_every 250".split(),
                  G9TASKS="modadd plain".split(), G10ARGS="--d 64 --layers 2 --ctx 64 --batch 32 --steps 2000".split(),
-                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G13ARGS="--layers 2 --steps 6000".split(), G17ARGS="--d 128 --layers 2 --steps 8000".split(), G20ARGS="--d 64 --layers 2 --steps 2000 --n_train 5000 --n_test 1000".split(), G3=False)
+                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G13ARGS="--layers 2 --steps 6000".split(), G17ARGS="--d 128 --layers 2 --steps 8000".split(), G20ARGS="--d 64 --layers 2 --steps 2000 --n_train 5000 --n_test 1000".split(),
+                 G22ARGS="--d 128 --layers 2 --steps 1500".split(), G23ARGS="--d 128 --layers 2 --ctx 64 --parent_steps 3000 --steps 1500".split(), G3=False)
     return s
 
 def jobs_for(T, c):
@@ -167,6 +170,20 @@ def jobs_for(T, c):
                "--arm adaptive --cover 0.9 --patience 3 --score grad", "--arm adaptive --cover 0.9 --patience 3 --basis eigen"]
         for s in S:
             for i, a_ in enumerate(LLM): yield f"g21_llm{i}_s{s}", ["llm_numbers.py", *a_.split(), "--seed", str(s)] + c["G17ARGS"], None, 0
+    elif T == "G22":  # "absurdity anomaly": a student learns from a trained parent's answers on NONSENSE prompts only (number-token transformer)
+        for s in S:
+            for ar, ini, extra in (("labels", "same", []), ("real", "same", []), ("junk", "same", []), ("junk", "diff", []), ("format", "same", []), ("ood", "same", []),
+                                   ("swap", "same", []), ("noise", "same", []), ("junk+labels", "same", []), ("real", "same", ["--T", "4"]), ("junk", "same", ["--T", "4"]),
+                                   ("real", "diff", []), ("junk", "same", ["--student", "tuner"]), ("labels", "same", ["--student", "tuner"])):
+                yield f"g22_{ar}_{ini}{'_' + '_'.join(extra[1::2]) if extra else ''}_s{s}", ["absurd_distill.py", "--arm", ar, "--init", ini, "--seed", str(s), *extra] + c["G22ARGS"], None, 0
+            for ar in ("wrong", "right", "real"):
+                yield f"g22_weak_{ar}_s{s}", ["absurd_distill.py", "--arm", ar, "--parent", "weak", "--seed", str(s)] + c["G22ARGS"], None, 0
+    elif T == "G23":  # the same at SENTENCE level: a GPT-style byte model on English; student copies the parent on word salad / scrambled words / random letters / bytes
+        yield "data", ["prepare_data.py"], "@data", -1
+        for s in S:
+            for ar, ini, extra in (("labels", "same", []), ("real", "same", []), ("junk", "same", []), ("junk", "diff", []), ("salad", "same", []), ("shuffle", "same", []),
+                                   ("letters", "same", []), ("bytes", "same", []), ("real", "same", ["--T", "4"]), ("junk+labels", "same", [])):
+                yield f"g23_{ar}_{ini}{'_T4' if extra else ''}_s{s}", ["absurd_text.py", "--arm", ar, "--init", ini, "--seed", str(s), *extra] + c["G23ARGS"], None, 1
     elif T == "G18":  # inference benchmark of every saved model: accuracy, latency, throughput, generation speed, memory
         yield "g18_infer_bench", ["infer_bench.py", "results"], "@never", 0
     elif T == "G20":  # the same experiment across modalities: text (LLM baseline) first, then image, video, audio, omni

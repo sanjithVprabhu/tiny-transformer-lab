@@ -112,15 +112,20 @@ def main():
     ap.add_argument("--d", type=int, default=64); ap.add_argument("--collapse_at", type=int, default=500); ap.add_argument("--warmup", type=int, default=200); ap.add_argument("--check", type=int, default=100); ap.add_argument("--cover", type=float, default=0.9); ap.add_argument("--patience", type=int, default=3); ap.add_argument("--K", type=int, default=5); ap.add_argument("--collapse_mode", default="measured", choices=["measured", "random", "weakest", "grad"])
     ap.add_argument("--sphere", action="store_true"); ap.add_argument("--wq", default="none", choices=["none", "pot", "tern"]); ap.add_argument("--score", default="amp", choices=["amp", "grad", "both"])
     ap.add_argument("--min_waves", type=int, default=0); ap.add_argument("--J", type=int, default=8); ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--w_lr", type=float, default=-1, help="tuner: learning rate of the frequency dials (-1 = same as --lr, 0 = frozen random Fourier features)")
     ap.add_argument("--steps", type=int, default=20000); ap.add_argument("--snap_every", type=int, default=100); ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
-    od = os.path.join(a.out, f"g12_{a.arm}" + (f"{a.collapse_at}" + ("" if a.collapse_mode == "measured" else a.collapse_mode) if a.arm == "collapse" else f"-c{a.cover}p{a.patience}" + ("" if a.score == "amp" else "-" + a.score) + (f"-m{a.min_waves}" if a.min_waves else "") if a.arm == "adaptive" else f"J{a.J}" if a.arm == "tuner" else "")
+    od = os.path.join(a.out, f"g12_{a.arm}" + (f"{a.collapse_at}" + ("" if a.collapse_mode == "measured" else a.collapse_mode) if a.arm == "collapse" else f"-c{a.cover}p{a.patience}" + ("" if a.score == "amp" else "-" + a.score) + (f"-m{a.min_waves}" if a.min_waves else "") if a.arm == "adaptive" else f"J{a.J}" + ("-frozen" if a.w_lr == 0 else f"-wlr{a.w_lr}" if a.w_lr > 0 else "") if a.arm == "tuner" else "")
                       + ("+sph" if a.sphere and a.arm not in ("sphere", "ring-sphere") else "") + ("" if a.wq == "none" else "+" + a.wq) + (f"_lr{a.lr}" if a.lr != 1e-3 else "") + f"_pen{a.pen}_p{a.p}" + (f"_d{a.d}" if a.d != 64 else "") + f"_s{a.seed}"); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
     g = torch.Generator().manual_seed(a.seed); A, B = torch.meshgrid(torch.arange(a.p), torch.arange(a.p), indexing="ij"); A, B = A.ravel().to(dev), B.ravel().to(dev)
     Y = (A + B) % a.p; idx = torch.randperm(a.p * a.p, generator=g).to(dev); n = int(0.4 * a.p * a.p); tr, te = idx[:n], idx[n:]
     net = Net(a.arm, a.p, a.seed, d=a.d, h=2 * a.d, K=a.K, sphere=a.sphere, wqm=a.wq, J=a.J).to(dev); kept = None
-    opt = torch.optim.AdamW(net.parameters(), lr=a.lr, weight_decay=1.0, betas=(0.9, 0.98)); gpow = None
+    if a.arm == "tuner" and a.w_lr >= 0:
+        net.w.requires_grad_(a.w_lr > 0)
+        groups = [{"params": [q for nm, q in net.named_parameters() if nm != "w"]}] + ([{"params": [net.w], "lr": a.w_lr, "weight_decay": 0.0}] if a.w_lr > 0 else [])
+    else: groups = net.parameters()
+    opt = torch.optim.AdamW(groups, lr=a.lr, weight_decay=1.0, betas=(0.9, 0.98)); gpow = None
     if a.arm == "adaptive":
         from adaptive_band import AdaptiveBand
         band = AdaptiveBand(net.B, net.kk, warmup=a.warmup, check=a.check, cover=a.cover, patience=a.patience, score=a.score, min_alive=a.min_waves)
