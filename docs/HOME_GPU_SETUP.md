@@ -84,7 +84,8 @@ Each test is independent (except that G9 and G5 share their float controls), so 
 
 | Friend | Command |
 | --- | --- |
-| 1 | `python run_suite.py "G17 G16 G20 G19"` |
+| 1 | `python run_suite.py "G17 G21 G16 G20 G19"` |
+| 1b | `python run_suite.py "G22 G23 G24"` |
 | 2 | `python run_suite.py "G2 G9 G10"` |
 | 3 | `python run_suite.py G1` |
 | 4 | `python run_suite.py "G4 G5 G6 G7 G8 G11"` |

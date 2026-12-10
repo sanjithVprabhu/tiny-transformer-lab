@@ -1,0 +1,92 @@
+{
+ "kind": "modal",
+ "modality": "omni",
+ "arm": "adaptive",
+ "d": 64,
+ "layers": 2,
+ "heads": 4,
+ "seed": 0,
+ "data": {
+  "image": "shapes",
+  "video": "blobs",
+  "audio": "sounds"
+ },
+ "final": {
+  "image": 0.955,
+  "video": 1.0,
+  "audio": 1.0
+ },
+ "steps_run": 2000,
+ "sec": 310.4,
+ "curve": [
+  [
+   250,
+   {
+    "image": 0.446,
+    "video": 0.957,
+    "audio": 1.0
+   }
+  ],
+  [
+   500,
+   {
+    "image": 0.69,
+    "video": 1.0,
+    "audio": 1.0
+   }
+  ],
+  [
+   750,
+   {
+    "image": 0.833,
+    "video": 1.0,
+    "audio": 1.0
+   }
+  ],
+  [
+   1000,
+   {
+    "image": 0.916,
+    "video": 1.0,
+    "audio": 1.0
+   }
+  ],
+  [
+   1250,
+   {
+    "image": 0.908,
+    "video": 1.0,
+    "audio": 1.0
+   }
+  ],
+  [
+   1500,
+   {
+    "image": 0.91,
+    "video": 1.0,
+    "audio": 1.0
+   }
+  ],
+  [
+   1750,
+   {
+    "image": 0.938,
+    "video": 1.0,
+    "audio": 1.0
+   }
+  ],
+  [
+   2000,
+   {
+    "image": 0.955,
+    "video": 1.0,
+    "audio": 1.0
+   }
+  ]
+ ],
+ "bands_kept": {
+  "image": 21,
+  "video": 28,
+  "audio": 17
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "kind": "modal",
+ "modality": "image",
+ "arm": "base",
+ "d": 64,
+ "layers": 2,
+ "heads": 4,
+ "seed": 0,
+ "data": {
+  "image": "shapes"
+ },
+ "final": {
+  "image": 0.948
+ },
+ "steps_run": 2000,
+ "sec": 328.4,
+ "curve": [
+  [
+   250,
+   {
+    "image": 0.743
+   }
+  ],
+  [
+   500,
+   {
+    "image": 0.876
+   }
+  ],
+  [
+   750,
+   {
+    "image": 0.907
+   }
+  ],
+  [
+   1000,
+   {
+    "image": 0.939
+   }
+  ],
+  [
+   1250,
+   {
+    "image": 0.947
+   }
+  ],
+  [
+   1500,
+   {
+    "image": 0.942
+   }
+  ],
+  [
+   1750,
+   {
+    "image": 0.955
+   }
+  ],
+  [
+   2000,
+   {
+    "image": 0.948
+   }
+  ]
+ ],
+ "bands_kept": null
+}

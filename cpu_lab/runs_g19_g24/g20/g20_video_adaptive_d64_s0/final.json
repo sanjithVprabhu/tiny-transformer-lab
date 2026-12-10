@@ -1,0 +1,70 @@
+{
+ "kind": "modal",
+ "modality": "video",
+ "arm": "adaptive",
+ "d": 64,
+ "layers": 2,
+ "heads": 4,
+ "seed": 0,
+ "data": {
+  "video": "blobs"
+ },
+ "final": {
+  "video": 1.0
+ },
+ "steps_run": 2000,
+ "sec": 308.6,
+ "curve": [
+  [
+   250,
+   {
+    "video": 1.0
+   }
+  ],
+  [
+   500,
+   {
+    "video": 1.0
+   }
+  ],
+  [
+   750,
+   {
+    "video": 1.0
+   }
+  ],
+  [
+   1000,
+   {
+    "video": 1.0
+   }
+  ],
+  [
+   1250,
+   {
+    "video": 1.0
+   }
+  ],
+  [
+   1500,
+   {
+    "video": 1.0
+   }
+  ],
+  [
+   1750,
+   {
+    "video": 1.0
+   }
+  ],
+  [
+   2000,
+   {
+    "video": 1.0
+   }
+  ]
+ ],
+ "bands_kept": {
+  "video": 26
+ }
+}

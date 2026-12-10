@@ -1,9 +1,9 @@
 """Summarise every finished GPU test against its kill criterion (docs/GPU_TEST_PLAN.md). Writes results/SUITE_SUMMARY.md.
 Safe to run at any time: tests with no results yet are listed as not run."""
-import glob, json, os, re
+import glob, json, os, re, sys
 import numpy as np
 
-R = "results"; out = ["# GPU suite summary", ""]
+R = sys.argv[1] if len(sys.argv) > 1 else "results"; out = ["# GPU suite summary", ""]
 load = lambda p: json.load(open(p)) if os.path.exists(p) else None
 
 def ttest(a, b):
@@ -139,7 +139,8 @@ else:
 # ---------------- G12 ----------------
 g12 = {}
 for f in glob.glob(f"{R}/g12_*/final.json"):
-    x = load(f); g12.setdefault((x["p"], x["pen"], x["arm"]), []).append(x)
+    x = load(f); nm = re.sub(r"_s\d+$", "", os.path.basename(os.path.dirname(f)))[4:]   # arm + every modifier (G15 / G21 variants stay apart)
+    g12.setdefault((x["p"], x["pen"], nm), []).append(x)
 out += ["## G12: physics / wave-function constraints (steps to 99%, a + b mod p)", ""]
 if not g12: out += ["Not run yet.", ""]
 else:
@@ -187,9 +188,9 @@ else:
 # ---------------- G15 ----------------
 g15c, g15w = {}, {}
 for f in glob.glob(f"{R}/g12_collapse*/final.json") + glob.glob(f"{R}/g12_adaptive*/final.json"):
-    x = load(f); k = re.search(r"g12_((?:collapse\d+|adaptive)[\w.-]*?)_pen[\d.]+_(p\d+)", f); g15c.setdefault(k[1] + " " + k[2], []).append(x)
+    x = load(f); k = re.search(r"g12_((?:collapse\d+|adaptive)[\w.+-]*?)_pen[\d.]+_(p\d+)", f); g15c.setdefault(k[1] + " " + k[2], []).append(x)
 for f in glob.glob(f"{R}/g12_*_d*_s*/final.json"):
-    x = load(f); m = re.search(r"g12_(\w+?)_pen[\d.]+_p\d+_d(\d+)_s", f)
+    x = load(f); m = re.search(r"g12_([\w.+-]+?)_pen[\d.]+_p\d+_d(\d+)_s", f)
     if m: g15w.setdefault((m[1], int(m[2])), []).append(x)
 out += ["## G15: collapse onto a few waves, width, phase grids", ""]
 if not (g15c or g15w): out += ["Not run yet.", ""]
@@ -202,14 +203,41 @@ else:
 g17 = {}
 for f in glob.glob(f"{R}/g17_*/final.json"):
     x = load(f)
-    if not x.get("skipped"): g17.setdefault((x["d"], x["arm"] + (f" c{x.get('cover')}p{x.get('patience')}" if x["arm"] == "adaptive" else "")), []).append(x)
+    if not x.get("skipped"): g17.setdefault((x["d"], re.sub(r"_d\d+_L\d+_s\d+$", "", os.path.basename(os.path.dirname(f)))[4:]), []).append(x)
 out += ["## G17: number tokens as waves (helix) vs pre-trained GPT-2 embeddings vs from scratch", ""]
 if not g17: out += ["Not run yet.", ""]
 else:
     out += ["| d | Arm | To 95% per seed | To 99% per seed | Final accuracy |", "| --- | --- | --- | --- | --- |"]
     for k in sorted(g17):
         v = sorted(g17[k], key=lambda x: x["seed"]); out.append(f"| {k[0]} | {k[1]} | {[x['hit95'] for x in v]} | {[x['hit99'] for x in v]} | {[x['final_test_acc'] for x in v]} |")
+        for x in v:
+            if x.get("tuner_T"): out.append(f"|  | dials, seed {x['seed']} | start {x['tuner_T0']} | end {x['tuner_T']} | |")
     out += ["", "Kill: helix-lock or helix-init is worth pursuing if it reaches 95% sooner than free on every seed; the strong result is matching 'pretrained'.", ""]
+out += ["G21 (tuner, combinations) rows are in the G12 table (small net: tuner*, +sph, +pot, collapse*grad, adaptive*-m3) and this table (tuner*, adaptive-*-fourier / -grad / -eigen).", ""]
+
+# ---------------- G22 / G23 / G24: anti-training ----------------
+def grp(pat, strip):
+    G = {}
+    for f in glob.glob(f"{R}/{pat}/final.json"): G.setdefault(re.sub(strip, "", os.path.basename(os.path.dirname(f))), []).append(load(f))
+    return G
+g22 = grp("g22_*", r"_s\d+$")
+out += ["## G22: absurdity anomaly: a student learns only from the parent's answers on nonsense (number model; test accuracy)", ""]
+if not g22: out += ["Not run yet.", ""]
+else:
+    out += ["| Arm | Parent accuracy | Steps to 90% per seed | Final per seed | Noise modes kept (variance) |", "| --- | --- | --- | --- | --- |"]
+    for k in sorted(g22):
+        v = sorted(g22[k], key=lambda x: x["seed"]); out.append(f"| {k[4:]} | {v[0]['parent_acc']} | {[x['hit90'] for x in v]} | {[x['final'] for x in v]} | {v[0].get('pcs') or 'all'} ({v[0].get('pc_var')}) |")
+    out += ["", "Kill: junk (and junk_diff, a different starting point) must beat labels at equal steps on every seed. real_T4 separates 'uncertain answers' from 'nonsense inputs'; weak_wrong / weak_right test learning from where a model goes wrong.", ""]
+g23 = grp("g23_*", r"_s\d+$")
+out += ["## G23: the same at sentence level (byte GPT on English; student bits per byte on real text, lower is better)", ""]
+if not any(not k.startswith("g23_parent") for k in g23): out += ["Not run yet.", ""]
+else:
+    out += ["| Arm | Parent bits/byte | Final per seed | Best per seed |", "| --- | --- | --- | --- |"]
+    for k in sorted(g23):
+        if k.startswith("g23_parent"): continue
+        v = sorted(g23[k], key=lambda x: x["seed"]); out.append(f"| {k[4:]} | {v[0]['parent_bpb']} | {[x['final_bpb'] for x in v]} | {[x['best_bpb'] for x in v]} |")
+    out += ["", "Kill: junk below labels (better) on most seeds would make anti-training a practical tool for language; conlang tests a made-up language; _pcK rows keep only the top K noise modes (G24).", ""]
+out += ["G24 (shape of wrongness vs transfer): results/G24_ANTI_PROBE.md.", ""]
 out += ["G16 (pretrained LLM geometry): results/G16_LLM_GEOMETRY.md. G18 (inference benchmark): results/INFERENCE.md.", ""]
 
 # ---------------- G3 ----------------

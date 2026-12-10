@@ -163,10 +163,12 @@ def jobs_for(T, c):
         for s in range(5):
             for i, a_ in enumerate(SMALL):
                 for p in ("59", "97"): yield f"g21_small{i}_p{p}_s{s}", ["physics_wave.py", *a_.split(), "--p", p, "--seed", str(s), "--steps", "8000"], None, 0
+            for a_ in ("--arm tuner --J 8 --sphere", "--arm tuner --J 8 --wq pot", "--arm tuner --J 8 --w_lr 0", "--arm tuner --J 4 --d 8 --exclusion 0.1"):
+                for p in ("59", "97"): yield f"g21_tuner_{'_'.join(a_.split()[3:]).replace('--', '')}_p{p}_s{s}", ["physics_wave.py", *a_.split(), "--p", p, "--seed", str(s), "--steps", "8000"], None, 0
             for dd in ("4", "6", "8"):
                 for a_ in ("--arm R", "--arm ring-L1", "--arm collapse --collapse_at 100", "--arm tuner --J 4"):
                     yield f"g21_width{dd}_{a_.split()[1]}_s{s}", ["physics_wave.py", *a_.split(), "--d", dd, "--seed", str(s), "--steps", "8000"], None, 0
-        LLM = ["--arm tuner --J 16", "--arm adaptive --cover 0.9 --patience 3 --basis fourier --score grad", "--arm adaptive --cover 0.9 --patience 3 --basis fourier",
+        LLM = ["--arm tuner --J 16 --w_lr 0", "--arm tuner --J 4 --w_lr 0 --tinit helix", "--arm tuner --J 16 --tinit helix", "--arm tuner --J 16 --w_lr 1e-3", "--arm tuner --J 16", "--arm adaptive --cover 0.9 --patience 3 --basis fourier --score grad", "--arm adaptive --cover 0.9 --patience 3 --basis fourier",
                "--arm adaptive --cover 0.9 --patience 3 --score grad", "--arm adaptive --cover 0.9 --patience 3 --basis eigen"]
         for s in S:
             for i, a_ in enumerate(LLM): yield f"g21_llm{i}_s{s}", ["llm_numbers.py", *a_.split(), "--seed", str(s)] + c["G17ARGS"], None, 0
@@ -184,6 +186,8 @@ def jobs_for(T, c):
             for ar, ini, extra in (("labels", "same", []), ("real", "same", []), ("junk", "same", []), ("junk", "diff", []), ("salad", "same", []), ("shuffle", "same", []),
                                    ("letters", "same", []), ("bytes", "same", []), ("real", "same", ["--T", "4"]), ("junk+labels", "same", [])):
                 yield f"g23_{ar}_{ini}{'_T4' if extra else ''}_s{s}", ["absurd_text.py", "--arm", ar, "--init", ini, "--seed", str(s), *extra] + c["G23ARGS"], None, 1
+            for pos in ("tuner", "frozen", "rope", "rope-tuner"):   # G21's tuner on positions in a real text model, against RoPE (the modern-LLM baseline)
+                yield f"g23_labels_pos{pos}_s{s}", ["absurd_text.py", "--arm", "labels", "--pos", pos, "--seed", str(s)] + c["G23ARGS"], None, 1
     elif T == "G24":  # anti-training: the shape of a model's wrongness; copy only its top-K "noise modes"; a made-up language (run after G22, G23)
         for s in S:
             for k in ("4", "16", "64"):

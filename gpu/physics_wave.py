@@ -28,6 +28,8 @@ Modifiers that combine with any arm (G21 combinations):
   --wq pot|tern     round the two weight matrices to signed powers of two / ternary (straight-through), the cheap-arithmetic weights
   --score grad|both adaptive arm: rank waves by gradient drive (golden rule) instead of / as well as occupation
   --min_waves m     adaptive arm: never drop below m waves (guards against over-collapse)
+  --exclusion lam   tuner arm: a Pauli-style exclusion between dials, lam * sum_{i<j} exp(-(dw_ij / (2 pi / p))^2): two dials may not
+                    sit on the same frequency (all dials locking onto ONE frequency is the tuner's way of over-collapsing)
 --pen adds the output-size penalty (pen * mean logit^2), the strongest baseline so far.
 Records test accuracy every 100 steps and snapshots of E (for the geometry analysis, embed_geometry.py).
 Output: results/g12_<arm>_pen<pen>_p<p>_s<seed>/{final.json, emb.npz}
@@ -111,11 +113,11 @@ def main():
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--pen", type=float, default=0.0); ap.add_argument("--lam", type=float, default=1e-3)
     ap.add_argument("--d", type=int, default=64); ap.add_argument("--collapse_at", type=int, default=500); ap.add_argument("--warmup", type=int, default=200); ap.add_argument("--check", type=int, default=100); ap.add_argument("--cover", type=float, default=0.9); ap.add_argument("--patience", type=int, default=3); ap.add_argument("--K", type=int, default=5); ap.add_argument("--collapse_mode", default="measured", choices=["measured", "random", "weakest", "grad"])
     ap.add_argument("--sphere", action="store_true"); ap.add_argument("--wq", default="none", choices=["none", "pot", "tern"]); ap.add_argument("--score", default="amp", choices=["amp", "grad", "both"])
-    ap.add_argument("--min_waves", type=int, default=0); ap.add_argument("--J", type=int, default=8); ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--exclusion", type=float, default=0.0); ap.add_argument("--min_waves", type=int, default=0); ap.add_argument("--J", type=int, default=8); ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--w_lr", type=float, default=-1, help="tuner: learning rate of the frequency dials (-1 = same as --lr, 0 = frozen random Fourier features)")
     ap.add_argument("--steps", type=int, default=20000); ap.add_argument("--snap_every", type=int, default=100); ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
-    od = os.path.join(a.out, f"g12_{a.arm}" + (f"{a.collapse_at}" + ("" if a.collapse_mode == "measured" else a.collapse_mode) if a.arm == "collapse" else f"-c{a.cover}p{a.patience}" + ("" if a.score == "amp" else "-" + a.score) + (f"-m{a.min_waves}" if a.min_waves else "") if a.arm == "adaptive" else f"J{a.J}" + ("-frozen" if a.w_lr == 0 else f"-wlr{a.w_lr}" if a.w_lr > 0 else "") if a.arm == "tuner" else "")
+    od = os.path.join(a.out, f"g12_{a.arm}" + (f"{a.collapse_at}" + ("" if a.collapse_mode == "measured" else a.collapse_mode) if a.arm == "collapse" else f"-c{a.cover}p{a.patience}" + ("" if a.score == "amp" else "-" + a.score) + (f"-m{a.min_waves}" if a.min_waves else "") if a.arm == "adaptive" else f"J{a.J}" + (f"-ex{a.exclusion:g}" if a.exclusion else "") + ("-frozen" if a.w_lr == 0 else f"-wlr{a.w_lr}" if a.w_lr > 0 else "") if a.arm == "tuner" else "")
                       + ("+sph" if a.sphere and a.arm not in ("sphere", "ring-sphere") else "") + ("" if a.wq == "none" else "+" + a.wq) + (f"_lr{a.lr}" if a.lr != 1e-3 else "") + f"_pen{a.pen}_p{a.p}" + (f"_d{a.d}" if a.d != 64 else "") + f"_s{a.seed}"); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
     g = torch.Generator().manual_seed(a.seed); A, B = torch.meshgrid(torch.arange(a.p), torch.arange(a.p), indexing="ij"); A, B = A.ravel().to(dev), B.ravel().to(dev)
@@ -133,6 +135,10 @@ def main():
     for s in range(a.steps):
         if a.arm == "collapse" and s == a.collapse_at: kept = net.collapse(a.collapse_mode, a.seed, gpow)
         lo = net(A[tr], B[tr]); loss = nn.functional.cross_entropy(lo, Y[tr]) + a.pen * (lo ** 2).mean() + a.lam * net.reg()
+        if a.arm == "tuner" and a.exclusion:
+            wf = torch.remainder(net.w, 2 * np.pi); wf = torch.minimum(wf, 2 * np.pi - wf)          # fold aliases: w, -w, 2 pi - w are the same wave on integers
+            dw = (wf[:, None] - wf[None]) / (2 * np.pi / a.p); iu = torch.triu_indices(len(wf), len(wf), 1)
+            loss = loss + a.exclusion * torch.exp(-dw[iu[0], iu[1]] ** 2).sum()
         opt.zero_grad(); loss.backward()
         if a.arm == "collapse" and not net.collapsed and net.E.grad is not None:    # gradient drive per ring frequency, for --collapse_mode grad
             with torch.no_grad():

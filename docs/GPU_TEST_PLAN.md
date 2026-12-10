@@ -12,6 +12,9 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | H18 | Complex numbers help training | Held on mod-59 (about 3x); none in the transformer on worked addition | **Yes: G4, G5, G6** | Untested middle ground: transformers on cyclic tasks (G4: complex block; G5: complex end to end; G6: how to parametrise) |
 | H19 | Weights a chip multiplies for free (shift / swap) train as fast as float | Small net: complex yes, real power-of-two 3x slower. Transformer: shift-only complex as fast or faster than every float model on mod-97 (1000-1250 steps to 95%), but ~1.4x slower than real on plain addition; 2-bit complex beats ternary on mod-97, ties on plain | **Yes: G8, G9** | Rotation-task result is clear; the general claim is tested on real text in G10 |
 | H17 | All-skill models can be built from single-skill models | Per-neuron mixing works 5/5; attention holds a shared reader | **Yes: G3** | Only matters if it holds on a real pretrained LM |
+| H20 | A model can tune its own frequencies (learnable wave "dials" in the embedding) | Mod-p: dials lock exactly onto task frequencies p/k (11.80 = 59/5, 10.78 = 97/9); LLM numbers: 99% in 250-2000 steps (free never reaches 95%; helix-init 500-750); frozen random dials as fast on 1 of 2 seeds. On English positions learnable frequencies tie RoPE (1.40-1.41 vs 1.39-1.42 bits/byte, 3 seeds): no gain over the modern baseline | **Yes: G21, G23 positions** | Most promising lead for number tokens; needs scale and real text with numbers |
+| H21 | "Absurdity anomaly" / anti-training: a student learns a parent's skill by copying only its answers on nonsense | Numbers: junk-only 91-94% vs 22-25% for right answers (both seeds, shared or different start); junk + labels 99.97%. English text: junk-only teaches (1.81 bits/byte) but less than ordinary training (1.62); a made-up language barely teaches (5.1) | **Yes: G22, G23** | Strong on a task where the parent is certain; the text result decides its practical value |
+| H22 | The parent's wrongness lives on a small "plane" (few noise modes) | Copying only the top 16 of 521 noise modes gives 77% (top 64: 91% = all; top 4: 6%); text: 16 modes 2.59, 4 modes 3.90 bits/byte; transfer tracks how much input space the nonsense covers (rank corr. 0.8-0.83); low-dimensional wrongness helps on text only | **Yes: G24** | Mechanism question; cheap |
 | H11 | RL/bandit control of training | Failed (0/5) | Inside G2 only (the `hedge` arm, as a negative control) | Cheap to include; not a test of its own |
 | H10 | Predict a task's direction without training | Works on regular families only | Later (optional) | Needs a family of many related fine-tunes; design after G3 |
 | H3, H4 | Shadow on a few axes; small information budget | True in hindsight; axes not findable early | No | Needs a new idea for finding axes early, not more compute |
@@ -204,7 +207,7 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Questions | (a) "Measure then collapse": free embeddings until step S, then kept to their K = 5 strongest waves; is it the band or the choice of waves that helps (controls: 5 random, 5 weakest)? (b) Mode counting: each wave needs 2 dimensions; below what width does learning fail? (c) Phase grids: complex weights rounded to 8 or 16 directions (radio PSK) or directions x power-of-two lengths (APSK), against {+-1, +-i} (QPSK). (d) Probes: is the output an interference pattern in (a + b - c), using the embedding's own frequencies; is "add b" a rotation (unitary)? |
 | Seeds | 5 |
 | Kill criterion | collapse at step 100 or 300 beats free (R) on every seed; measured beats random on most seeds for "measurement" to matter |
-| CPU result (p 59, 3 seeds, no penalty) | collapse at 100: 600-700 (measured), 700-800 (random), 700 (weakest); at 300: 900-1000 / 1000-1100 / 1100; at 1000: 1600 / 1700-1900 / 1800-1900; free 3300-4900. So locking into ANY few waves early does most of the work, the measured waves add about 10%. Width (output penalty on): fails below d = 8-12 (d 2-6 stall at 9-91%). PSK with mirror readout: QPSK 1000, 8-PSK 700-1400, 16-PSK 1000-1200, 8-APSK 700-800 (float 700-1200). Probes: 96.5-99.7% of logit variance is a function of (a + b - c) mod p (untrained 0), the output uses the same 5 frequencies as the embedding (5 of 5), peak at the answer; the shift is closer to a rotation than untrained (unitarity error 0.8-1.05 vs 2.2-2.7) but not exact |
+| CPU result (p 59, 3 seeds, no penalty) | collapse at 100: 600-700 (measured), 700-800 (random), 700 (weakest); at 300: 900-1000 / 1000-1100 / 1100; at 1000: 1600 / 1700-1900 / 1800-1900; free 3300-4900. So locking into ANY few waves early does most of the work, the measured waves add about 10%. Width (output penalty on): fails below d = 8-12 (d 2-6 stall at 9-91%). PSK with mirror readout: QPSK 1000, 8-PSK 700-1400, 16-PSK 1000-1200, 8-APSK 700-800 (float 700-1200). Probes: 96.5-99.7% of logit variance is a function of (a + b - c) mod p (untrained 0), the output uses the same 5 frequencies as the embedding (5 of 5), peak at the answer; the shift is closer to a rotation than untrained (unitarity error 0.8-1.05 vs 2.2-2.7) but not exact. Adaptive collapse (the model drops waves that stay weak): gentle (90% cover, patience 3) 2200-2600 keeping 4-5 waves; aggressive (70%, 2) 1200-1400 keeping 1-2 waves; p 97 aggressive 800-1100, but one seed collapsed to a single wave and ended at 85% (one wave = a wide interference peak, like a grating with one slit; G21's floor of 3 waves fixes it) |
 
 ### G16: geometry of real pretrained LLMs (`llm_geometry.py`)
 
@@ -222,7 +225,7 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Size | colab: d 256, 4 layers; full: d 768, 6 layers, 12 heads; cpu: d 128, 2 layers |
 | Metric | steps to 95% / 99% exact answers on 20% held-out pairs |
 | Kill criterion | helix-init or helix-lock beats free on every seed; matching pretrained is the strong result |
-| CPU result (d 128, 2 layers, 2 seeds) | free 59% / 60% after 8000 steps (never 95%); helix-init 95% at 500, 99% at 500-750 on both seeds; helix-lock 15% (one seed); collapse at 500 to 10 waves 70% / 75% (it kept only the slowest waves; the period-10 wave forms later: spectral bias); sphere 72% (one seed) |
+| CPU result (d 128, 2 layers, 2 seeds) | free 59% / 60% after 8000 steps (never 95%); helix-init 95% at 500, 99% at 500-750 on both seeds; helix-lock 15% (one seed); collapse at 500 to 10 waves 70% / 75% (it kept only the slowest waves; the period-10 wave forms later: spectral bias); sphere 72% (one seed). Adaptive collapse (cosine basis): gentle 95.5% at 8000 (kept 9 slow waves, periods ~25-130, never the period-10 one); aggressive collapsed to 1 wave and failed (0.7%). See G21 for the tuner, which solves this |
 
 ### G18: inference benchmark (`infer_bench.py`)
 
@@ -251,6 +254,44 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Size | cpu: d 64, 2 layers, 2000 steps; colab: d 128, 4 layers, 6000 steps; full: d 256, 6 layers, 20000 steps |
 | Metric | bits per byte (text) or test accuracy; steps to reach base's final value; position-embedding geometry (G19); speed and memory (G18) |
 | Kill criterion | an arm generalises across modalities if it reaches base's final value sooner on most seeds in at least 3 of the 5 modalities |
+| CPU result (d 64, 2 layers, 2000 steps, offline generated data, 1 seed) | text (bits/byte): base 2.81, **sphere 2.27**, pot 2.79, adaptive 2.83; image (generated shapes): base 94.8%, pot 96.8%, adaptive 94.9%, sphere 92.5%; video and audio (generated): 100% for every arm (too easy offline: only the GPU run with moving MNIST / Speech Commands is informative); omni: image part 95.0 / 95.5 (adaptive) / 91.3 (pot) / 89.2% (sphere). Learned positions: text positions lie on a line (line fit 0.67-0.88, z 260-380), image positions weakly on a grid; adaptive collapse keeps 4 (text) to 28 (video) waves and makes the position geometry cleaner (more power in 10 waves: 0.70-1.0 vs 0.27-0.90) |
+
+### G21: combinations and the frequency tuner (`physics_wave.py` modifiers, `llm_numbers.py --arm tuner`)
+
+| Item | Setting |
+| --- | --- |
+| Questions | (a) Do the things that each helped stack (sphere + adaptive collapse, golden-rule collapse, power-of-two weights inside a wave basis)? (b) The "frequency tuner": embeddings = a free table + a few waves with LEARNABLE frequencies (dials). Do the dials find the task's frequencies, and does it train faster? Controls: frozen random dials (random Fourier features), dials fixed at the LLM helix periods 2 / 5 / 10 / 100. (c) Adaptive collapse in a ring (Fourier) basis and ranked by gradient drive (golden rule: rate ~ \|<k\|dL/dE>\|^2) instead of size; a minimum number of waves (floor) against over-collapse |
+| Seeds | 5 (small net), 3 (LLM numbers) |
+| Kill criterion | the tuner beats free and helix-init on steps to 99% on most seeds; a combination beats each of its parts |
+| CPU result, small net (steps to 99%, p 59 / p 97) | free 3300-4900 / 1300-1600. Sphere + adaptive 600-800 / 500 (one p97 seed over-collapsed to 1 wave: 89%). Adaptive + floor of 3 waves 1200-1400 / 900 (100%, fixes over-collapse). Golden-rule collapse at step 50: 500 / 400; measured collapse at 100 + sphere 400 / 400; + power-of-two weights 500-600 / 300; + ternary 1700-5000 / 1000 (92%). Ring waves + power-of-two weights 1300 / 1300 (vs real power-of-two alone 3700-3800 / 1800): the wave basis rescues cheap weights. Tuner (8 learnable dials, no free table) 300 / 2100 and 200 (p97); frozen dials 1400 / fail and 700. Dials lock exactly onto task frequencies p/k: 4 dials all at 11.80 (59/5), 7.38 (59/8), 6.57 (59/9), 10.78 (97/9), 7.46 (97/13). But when ALL dials lock onto one frequency the small net is stuck (4 dials, d 8: p 59 3/5 seeds reach 99%, p 97 1/5): the tuner's form of over-collapse. A Pauli-style exclusion between dials did not fix it (p 97: 44-98%, 1/5). Tuner + sphere is the robust small-net combination: p 97 400-900 on 5/5 seeds (free 1300-1600), p 59 400-3100. Tuner + power-of-two weights p 97 500-2400 (5/5), p 59 3/5 |
+| CPU result, LLM numbers (d 128, 2 layers; steps to 95 / 99%) | free never 95% (59-60% at 8000); helix-init 500 / 500-750. Tuner, 16 learnable dials: 250/250, 750/750, 2000/2000 (3 seeds); frozen random dials 250/250, 1500/2000; helix dials frozen (persistent helix + free table) 250/500; learnable dials started at helix 250/250. Learned dials moved a lot (e.g. 16.6 -> 8.7, 151 -> 96) but this task has no base-10 structure, so the cluster near 10 is NOT evidence of decimals. Adaptive collapse: cosine basis 95.5% at 8000 (kept 9 slow waves; spectral bias), aggressive setting over-collapsed to 1 wave (0.7%); ring basis 81%; gradient-ranked 76% |
+
+### G22: "absurdity anomaly", learning from a parent's junk (`absurd_distill.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | (Sanjith's hypothesis) the weights that make a trained model right also make its junk on questions it knows nothing about, so copying its junk should transfer its skill. A student NEVER sees a right answer: it matches the parent's answer distribution (KL) on nonsense prompts only |
+| Testbed | G17 number model; parent = helix-init (100% accurate); student = free arm |
+| Arms | junk kinds: format (random tokens anywhere), ood (operands 261-520), swap ("a = b +"), noise (numbers only), junk (mix); references: labels (right answers), real (copying on real questions), real at temperature 4, junk + labels; student starts from the parent's initial weights (same) or not (diff, the subliminal-learning control); weak parent (41%): copy only where it is wrong / right / all; tuner student |
+| Kill criterion | junk-only beats labels at equal steps on every seed with a different starting point |
+| CPU result (1500 steps) | labels 22% / 25%; real copying 22% (T 4: 22% / 26%; diff start 28%); **junk 91% / 93% (same start), 91% / 93% (different start)**, format 93.5%, ood 3%, swap 1.5%, noise 8%; junk + labels 99.97% (95% at step 1200); junk at T 4 93%. Weak parent: wrong-only 22%, right-only 23%, all 23% (no effect). Tuner student: labels 100% at step 200; junk 89% |
+
+### G23: the same at sentence level (`absurd_text.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Does copying a language model's answers on nonsense teach real English? |
+| Testbed | byte-level GPT (causal transformer) on English prose (wikitext-103 when downloaded; Python docs offline); parent trained on real text; the student copies the parent's next-byte distribution at every position |
+| Arms | bytes, letters (random letters in English frequencies), salad (real words in random order), shuffle (letters scrambled inside words), junk (mix); labels, real copying (T 1 and 4), junk + labels; same / different start |
+| Metric | student's bits per byte on held-out real text (lower is better) |
+| CPU result (d 128, 2 layers, ctx 64; parent 1.42 after 3000 steps; students 1500 steps) | labels 1.62, real copying 1.59 (T 4: 1.74), junk + labels 1.61; **junk only 1.81** (different start 1.92), bytes 2.17, shuffle 2.21, salad 2.49, letters 3.77. Junk teaches English without a single real sentence, but slower than ordinary training: the G22 gain does not carry over to language at this size. Positions (ordinary training, same 1500 steps): plain table 1.62 / 1.59 / 1.60, tuner dials 1.49 / 1.47 / 1.50, frozen random dials 1.50 / 1.47 / 1.49, **RoPE 1.39 / 1.40 / 1.42**, RoPE with learnable frequencies 1.40 / 1.41 / 1.41 (3 seeds). So on ordinary language the tuner's gain is only "waves beat a plain table", which RoPE already gives; learnable frequencies add nothing over RoPE. The tuner's value is on number tokens (G21), which RoPE does not touch |
+
+### G24: anti-training, the shape of wrongness (`anti_probe.py`, `--pcs`, made-up language)
+
+| Item | Setting |
+| --- | --- |
+| Questions | (a) Is a model's wrongness a small "plane"? Measure the parent's answers per prompt kind: entropy, confidence, effective dimension, share in the top 4 / 16 principal directions, input coverage; correlate with transfer. (b) "Noise modes": the student copies only the top K principal directions of the parent's answers (K = 4, 16, 64). (c) A made-up language (invented words and grammar) as the nonsense |
+| CPU result | Numbers: top 4 modes (55% of variance) 6%, top 16 (94%) 77%, top 64 (99.9%) 91% = all; format junk 5% / 72%. Text: 4 modes 3.90, 16 modes 2.59, 64 modes 1.84 bits/byte (all modes 1.81). Transfer tracks input coverage on both (rank correlation 0.8 numbers over 5 junk kinds, 0.83 text over 6); low dimension of the wrongness helps on text (-0.71, the hypothesis' direction) but not on numbers (+0.5 / +0.9). Made-up language 5.14 / 4.80 (different start): no transfer. So: the signal of wrongness is a few dozen modes; the best nonsense is the most varied, not the most realistic |
 
 ## 3. Running it
 
@@ -258,7 +299,8 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 
 | Order | Notebook cell / command | What it decides | Approx. T4 time |
 | --- | --- | --- | --- |
-| 1 | `G17 G16` | LLM baseline: wave (helix) number embeddings vs pre-trained GPT-2 embeddings vs from scratch, adaptive collapse; geometry of real LLMs (GPT-2, Pythia over training, Qwen) | 2-4 h |
+| 1 | `G17 G21 G16` | LLM baseline: wave (helix) number embeddings vs pre-trained GPT-2 embeddings vs from scratch, adaptive collapse, the frequency tuner and combinations; geometry of real LLMs | 4-7 h |
+| 1b | `G22 G23 G24` | Anti-training: learning from a parent's junk on numbers and on English sentences; noise modes; made-up language | 3-6 h |
 | 2 | `G20 G19` | The same arms on text (first), image, video, audio and omni models; geometry of pretrained ViT, DINOv2, CLIP, TimeSformer, Whisper, CLAP | 5-8 h |
 | 3 | `G2` | Does skill-aware data mixing still save steps at 100x the model size? | 3-5 h |
 | 4 | `G9 G10` | Do cheap complex weights hold in a bigger transformer, and on real text? | 6-9 h |
@@ -287,4 +329,7 @@ Not on the GPU list: hypotheses already refuted on CPU (backprop ingredients, lo
 | G8 holds for C-conj-potri or C-conj-fairy | Multiplier-free complex weights train as fast as float ones on cyclic tasks | Try the same rounding inside the G5 transformer; measure real speed with a shift/add kernel |
 | G5 holds | A fully complex model is worth it where data is cyclic or positional | Scale up; test mixed real/complex models on real text with dates and times |
 | G6 favours polar or unit | The parametrisation is part of the advantage | Use it in G5's embeddings |
+| G21 tuner holds at scale | Learnable-frequency embeddings are a cheap fix for numbers in LLMs | Put them on number / date / time tokens of a real LM; read the learned periods |
+| G22 holds, G23 fails | Junk transfer works where the parent is certain, not for language | Use it for data-free model copying on structured skills; study coverage-maximising nonsense |
+| G23 holds at scale | Anti-training is a data-free way to pass on language skill | Compare with distillation on real text at equal compute |
 | Everything fails | The CPU results were small-model effects | Report them as such; the negative results still stand |

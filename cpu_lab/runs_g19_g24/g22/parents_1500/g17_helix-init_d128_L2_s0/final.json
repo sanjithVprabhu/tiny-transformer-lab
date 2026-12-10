@@ -1,0 +1,49 @@
+{
+ "kind": "llm_numbers",
+ "arm": "helix-init",
+ "cover": 0.9,
+ "patience": 3,
+ "d": 128,
+ "layers": 2,
+ "heads": 4,
+ "seed": 0,
+ "K": 10,
+ "basis": "dct",
+ "score": "amp",
+ "J": 8,
+ "tinit": "random",
+ "w_lr": 0.01,
+ "hit95": 500,
+ "hit99": 750,
+ "final_test_acc": 1.0,
+ "steps_run": 1500,
+ "kept_waves": null,
+ "band_log": null,
+ "sec": 209.2,
+ "curve": [
+  [
+   250,
+   0.7353
+  ],
+  [
+   500,
+   0.9894
+  ],
+  [
+   750,
+   0.9986
+  ],
+  [
+   1000,
+   0.9998
+  ],
+  [
+   1250,
+   0.9977
+  ],
+  [
+   1500,
+   1.0
+  ]
+ ]
+}

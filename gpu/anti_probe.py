@@ -44,6 +44,7 @@ def main():
             f = glob.glob(os.path.join(a.g22, f"g22_strong_{k}_same_s*", "final.json")); rows[k]["transfer_acc"] = round(float(np.mean([json.load(open(x))["final"] for x in f])), 4) if f else None
         R[f"numbers_s{seed}"] = rows
     for pdir in sorted(glob.glob(os.path.join(a.g23, "g23_parent_*"))):
+        if not os.path.exists(os.path.join(pdir, "model.pt")): continue
         import absurd_text as AT
         d = int(pdir.split("_d")[1].split("_")[0]); Lr = int(pdir.split("_L")[1].split("_")[0]); seed = int(pdir.rsplit("_s", 1)[1])
         sd = torch.load(os.path.join(pdir, "model.pt"), map_location="cpu"); ctx = sd["P"].shape[0]; H = 4 if d <= 256 else 6

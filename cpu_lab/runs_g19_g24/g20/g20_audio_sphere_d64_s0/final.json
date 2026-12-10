@@ -1,0 +1,68 @@
+{
+ "kind": "modal",
+ "modality": "audio",
+ "arm": "sphere",
+ "d": 64,
+ "layers": 2,
+ "heads": 4,
+ "seed": 0,
+ "data": {
+  "audio": "sounds"
+ },
+ "final": {
+  "audio": 1.0
+ },
+ "steps_run": 2000,
+ "sec": 298.9,
+ "curve": [
+  [
+   250,
+   {
+    "audio": 1.0
+   }
+  ],
+  [
+   500,
+   {
+    "audio": 1.0
+   }
+  ],
+  [
+   750,
+   {
+    "audio": 1.0
+   }
+  ],
+  [
+   1000,
+   {
+    "audio": 1.0
+   }
+  ],
+  [
+   1250,
+   {
+    "audio": 1.0
+   }
+  ],
+  [
+   1500,
+   {
+    "audio": 1.0
+   }
+  ],
+  [
+   1750,
+   {
+    "audio": 1.0
+   }
+  ],
+  [
+   2000,
+   {
+    "audio": 1.0
+   }
+  ]
+ ],
+ "bands_kept": null
+}

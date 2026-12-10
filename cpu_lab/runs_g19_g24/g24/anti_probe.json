@@ -1,0 +1,197 @@
+{
+ "numbers_s0": {
+  "real": {
+   "entropy": 0.01,
+   "conf": 0.999,
+   "eff_dim": 7.88,
+   "top4": 0.62,
+   "top16": 0.943,
+   "coverage": 0.503,
+   "transfer_acc": 0.2237
+  },
+  "ood": {
+   "entropy": 1.906,
+   "conf": 0.609,
+   "eff_dim": 9.7,
+   "top4": 0.554,
+   "top16": 0.944,
+   "coverage": 0.501,
+   "transfer_acc": 0.031
+  },
+  "format": {
+   "entropy": 2.286,
+   "conf": 0.543,
+   "eff_dim": 9.41,
+   "top4": 0.565,
+   "top16": 0.95,
+   "coverage": 1.0,
+   "transfer_acc": 0.935
+  },
+  "swap": {
+   "entropy": 4.095,
+   "conf": 0.308,
+   "eff_dim": 5.42,
+   "top4": 0.761,
+   "top16": 0.983,
+   "coverage": 0.503,
+   "transfer_acc": 0.0153
+  },
+  "noise": {
+   "entropy": 2.251,
+   "conf": 0.546,
+   "eff_dim": 9.26,
+   "top4": 0.57,
+   "top16": 0.951,
+   "coverage": 0.996,
+   "transfer_acc": 0.084
+  },
+  "junk": {
+   "entropy": 2.658,
+   "conf": 0.497,
+   "eff_dim": 9.97,
+   "top4": 0.551,
+   "top16": 0.941,
+   "coverage": 1.0,
+   "transfer_acc": 0.9187
+  },
+  "_spearman_vs_transfer": {
+   "eff_dim": 0.5,
+   "top4": -0.5,
+   "entropy": -0.1,
+   "coverage": 0.8
+  }
+ },
+ "numbers_s1": {
+  "real": {
+   "entropy": 0.009,
+   "conf": 0.999,
+   "eff_dim": 8.49,
+   "top4": 0.596,
+   "top16": 0.949,
+   "coverage": 0.503,
+   "transfer_acc": 0.2237
+  },
+  "ood": {
+   "entropy": 2.025,
+   "conf": 0.587,
+   "eff_dim": 8.38,
+   "top4": 0.604,
+   "top16": 0.959,
+   "coverage": 0.501,
+   "transfer_acc": 0.031
+  },
+  "format": {
+   "entropy": 2.529,
+   "conf": 0.507,
+   "eff_dim": 9.55,
+   "top4": 0.559,
+   "top16": 0.95,
+   "coverage": 1.0,
+   "transfer_acc": 0.935
+  },
+  "swap": {
+   "entropy": 0.837,
+   "conf": 0.824,
+   "eff_dim": 7.47,
+   "top4": 0.649,
+   "top16": 0.961,
+   "coverage": 0.503,
+   "transfer_acc": 0.0153
+  },
+  "noise": {
+   "entropy": 2.534,
+   "conf": 0.508,
+   "eff_dim": 9.52,
+   "top4": 0.563,
+   "top16": 0.95,
+   "coverage": 0.996,
+   "transfer_acc": 0.084
+  },
+  "junk": {
+   "entropy": 1.966,
+   "conf": 0.61,
+   "eff_dim": 9.9,
+   "top4": 0.546,
+   "top16": 0.947,
+   "coverage": 1.0,
+   "transfer_acc": 0.9187
+  },
+  "_spearman_vs_transfer": {
+   "eff_dim": 0.9,
+   "top4": -0.9,
+   "entropy": 0.5,
+   "coverage": 0.8
+  }
+ },
+ "text_d128_s0": {
+  "real": {
+   "entropy": 1.635,
+   "conf": 0.668,
+   "eff_dim": 3.34,
+   "top4": 0.731,
+   "top16": 0.879,
+   "coverage": 0.301,
+   "transfer_bpb": 1.5868
+  },
+  "bytes": {
+   "entropy": 3.157,
+   "conf": 0.412,
+   "eff_dim": 3.34,
+   "top4": 0.694,
+   "top16": 0.855,
+   "coverage": 1.0,
+   "transfer_bpb": 2.168
+  },
+  "letters": {
+   "entropy": 2.314,
+   "conf": 0.509,
+   "eff_dim": 3.55,
+   "top4": 0.724,
+   "top16": 0.875,
+   "coverage": 0.109,
+   "transfer_bpb": 3.7661
+  },
+  "salad": {
+   "entropy": 1.81,
+   "conf": 0.62,
+   "eff_dim": 3.56,
+   "top4": 0.715,
+   "top16": 0.873,
+   "coverage": 0.289,
+   "transfer_bpb": 2.4934
+  },
+  "shuffle": {
+   "entropy": 2.087,
+   "conf": 0.56,
+   "eff_dim": 3.05,
+   "top4": 0.738,
+   "top16": 0.886,
+   "coverage": 0.285,
+   "transfer_bpb": 2.212
+  },
+  "conlang": {
+   "entropy": 2.181,
+   "conf": 0.534,
+   "eff_dim": 3.46,
+   "top4": 0.717,
+   "top16": 0.881,
+   "coverage": 0.133,
+   "transfer_bpb": 5.1395
+  },
+  "junk": {
+   "entropy": 2.346,
+   "conf": 0.525,
+   "eff_dim": 2.93,
+   "top4": 0.743,
+   "top16": 0.88,
+   "coverage": 0.992,
+   "transfer_bpb": 1.8107
+  },
+  "_spearman_vs_transfer": {
+   "eff_dim": -0.714,
+   "top4": 0.257,
+   "entropy": 0.486,
+   "coverage": 0.829
+  }
+ }
+}

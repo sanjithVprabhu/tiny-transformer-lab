@@ -1,0 +1,61 @@
+{
+ "kind": "llm_numbers",
+ "arm": "tuner",
+ "cover": 0.9,
+ "patience": 3,
+ "d": 128,
+ "layers": 2,
+ "heads": 4,
+ "seed": 0,
+ "K": 10,
+ "basis": "dct",
+ "score": "amp",
+ "J": 4,
+ "tinit": "helix",
+ "w_lr": 0.0,
+ "hit95": 250,
+ "hit99": 500,
+ "final_test_acc": 1.0,
+ "steps_run": 1500,
+ "kept_waves": null,
+ "band_log": null,
+ "sec": 345.1,
+ "curve": [
+  [
+   250,
+   0.951
+  ],
+  [
+   500,
+   0.9999
+  ],
+  [
+   750,
+   1.0
+  ],
+  [
+   1000,
+   0.9982
+  ],
+  [
+   1250,
+   1.0
+  ],
+  [
+   1500,
+   1.0
+  ]
+ ],
+ "tuner_T0": [
+  2.0,
+  5.0,
+  10.0,
+  100.0
+ ],
+ "tuner_T": [
+  2.0,
+  5.0,
+  10.0,
+  100.0
+ ]
+}

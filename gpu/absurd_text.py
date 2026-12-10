@@ -22,14 +22,44 @@ import argparse, json, math, os, time
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
 
 class GPT(nn.Module):
-    def __init__(s, d, L, H, ctx, seed):
+    def __init__(s, d, L, H, ctx, seed, pos="free", J=16):
         super().__init__(); torch.manual_seed(seed)
-        s.E = nn.Embedding(256, d); s.P = nn.Parameter(torch.randn(ctx, d) * 0.02)
+        s.E = nn.Embedding(256, d); s.P = nn.Parameter(torch.randn(ctx, d) * 0.02); s.pos = pos
+        if pos != "free":   # G21 frequency tuner on positions: free table + [cos(w_j t), sin(w_j t)] W with J dials (learnable or frozen)
+            g = torch.Generator().manual_seed(seed + 7); T0 = torch.exp(torch.rand(J, generator=g) * math.log(ctx)) * 2
+            s.w = nn.Parameter(2 * math.pi / T0, requires_grad=pos == "tuner"); s.Wt = nn.Parameter(torch.randn(2 * J, d, generator=g) * 0.02)
         layer = nn.TransformerEncoderLayer(d, H, 4 * d, dropout=0.0, batch_first=True, norm_first=True, activation="gelu")
         s.blocks = nn.TransformerEncoder(layer, L, enable_nested_tensor=False); s.ln = nn.LayerNorm(d); s.head = nn.Linear(d, 256)
         s.register_buffer("mask", torch.triu(torch.full((ctx, ctx), float("-inf")), 1))
     def forward(s, x):
-        T = x.shape[1]; h = s.E(x) + s.P[:T]; return s.head(s.ln(s.blocks(h, mask=s.mask[:T, :T], is_causal=True)))
+        T = x.shape[1]; P = s.P[:T]
+        if s.pos != "free": ang = torch.arange(T, device=x.device, dtype=torch.float32)[:, None] * s.w[None]; P = P + torch.cat([ang.cos(), ang.sin()], 1) @ s.Wt
+        h = s.E(x) + P; return s.head(s.ln(s.blocks(h, mask=s.mask[:T, :T], is_causal=True)))
+
+class RopeBlock(nn.Module):
+    def __init__(s, d, H, freqs):
+        super().__init__(); s.H, s.dh = H, d // H; s.n1, s.n2 = nn.LayerNorm(d), nn.LayerNorm(d); s.qkv = nn.Linear(d, 3 * d); s.o = nn.Linear(d, d)
+        s.ff = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d)); s.freqs = freqs
+    def rot(s, x, T):   # rotate each (even, odd) pair of a head's channels by angle t * freq_i
+        ang = torch.arange(T, device=x.device, dtype=torch.float32)[:, None] * s.freqs[None]; c, sn = ang.cos(), ang.sin()
+        x1, x2 = x[..., 0::2], x[..., 1::2]; return torch.stack([x1 * c - x2 * sn, x1 * sn + x2 * c], -1).flatten(-2)
+    def forward(s, h):
+        B, T, d = h.shape; q, k, v = s.qkv(s.n1(h)).view(B, T, 3, s.H, s.dh).permute(2, 0, 3, 1, 4)
+        a = F.scaled_dot_product_attention(s.rot(q, T), s.rot(k, T), v, is_causal=True).transpose(1, 2).reshape(B, T, d)
+        h = h + s.o(a); return h + s.ff(s.n2(h))
+
+class RopeGPT(nn.Module):
+    """The modern-LLM baseline: rotary position encoding (RoPE, fixed frequencies 10000^(-2i/dh)); pos="rope-tuner"
+    makes those rotation frequencies learnable dials (the G21 tuner applied to RoPE)."""
+    def __init__(s, d, L, H, ctx, seed, pos="rope"):
+        super().__init__(); torch.manual_seed(seed); dh = d // H
+        s.freqs = nn.Parameter(10000.0 ** (-torch.arange(0, dh, 2, dtype=torch.float32) / dh), requires_grad=pos == "rope-tuner")
+        s.E = nn.Embedding(256, d); s.blocks = nn.ModuleList([RopeBlock(d, H, s.freqs) for _ in range(L)]); s.ln = nn.LayerNorm(d); s.head = nn.Linear(d, 256)
+        s.w = s.freqs
+    def forward(s, x):
+        h = s.E(x)
+        for b in s.blocks: h = b(h)
+        return s.head(s.ln(h))
 
 def batch(src, n, ctx, g):
     i = torch.randint(0, len(src) - ctx - 1, (n,), generator=g); idx = i[:, None] + torch.arange(ctx + 1)
@@ -87,15 +117,17 @@ def main():
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--d", type=int, default=128); ap.add_argument("--layers", type=int, default=2); ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--ctx", type=int, default=64); ap.add_argument("--parent_steps", type=int, default=3000); ap.add_argument("--steps", type=int, default=1500)
     ap.add_argument("--batch", type=int, default=64); ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--T", type=float, default=1.0)
+    ap.add_argument("--pos", default="free", choices=["free", "tuner", "frozen", "rope", "rope-tuner"], help="student positions: free table, + learnable frequency dials (tuner), + frozen random dials; rope = rotary (modern-LLM baseline), rope-tuner = rotary with learnable frequencies");
     ap.add_argument("--pcs", type=int, default=0, help="G24: copy only the top-K principal noise modes of the parent's answers");
     ap.add_argument("--data", default="data/prose"); ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
-    od = os.path.join(a.out, f"g23_{a.arm}_{a.init}" + (f"_T{a.T:g}" if a.T != 1 else "") + (f"_pc{a.pcs}" if a.pcs else "") + f"_d{a.d}_s{a.seed}"); os.makedirs(od, exist_ok=True)
+    od = os.path.join(a.out, f"g23_{a.arm}_{a.init}" + (f"_T{a.T:g}" if a.T != 1 else "") + (f"_pc{a.pcs}" if a.pcs else "") + ("" if a.pos == "free" else "_pos" + a.pos) + f"_d{a.d}_s{a.seed}"); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
     tr = torch.from_numpy(np.fromfile(os.path.join(a.data, "train.bin"), dtype=np.uint8).astype(np.int64)); va = torch.from_numpy(np.fromfile(os.path.join(a.data, "val.bin"), dtype=np.uint8).astype(np.int64))
     pp = os.path.join(a.out, f"g23_parent_d{a.d}_L{a.layers}_n{a.parent_steps}_s{a.seed}"); os.makedirs(pp, exist_ok=True)
     par = GPT(a.d, a.layers, a.heads, a.ctx, a.seed).to(dev)
-    if os.path.exists(os.path.join(pp, "model.pt")): par.load_state_dict(torch.load(os.path.join(pp, "model.pt"), map_location=dev)); pinfo = json.load(open(os.path.join(pp, "final.json")))
+    if a.arm == "labels" and not os.path.exists(os.path.join(pp, "model.pt")): pinfo = {"val_bpb": None}   # ordinary training needs no parent
+    elif os.path.exists(os.path.join(pp, "model.pt")): par.load_state_dict(torch.load(os.path.join(pp, "model.pt"), map_location=dev)); pinfo = json.load(open(os.path.join(pp, "final.json")))
     else:   # train the parent once (ordinary next-byte training), shared by every arm with this seed
         opt = torch.optim.AdamW(par.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.1); g = torch.Generator().manual_seed(a.seed + 50); pc = []
         for s in range(a.parent_steps):
@@ -105,7 +137,8 @@ def main():
             if (s + 1) % 500 == 0: pc.append([s + 1, bpb(par, va, a.ctx)])
         pinfo = {"val_bpb": bpb(par, va, a.ctx), "curve": pc}; json.dump(pinfo, open(os.path.join(pp, "final.json"), "w")); torch.save(par.state_dict(), os.path.join(pp, "model.pt"))
     par.eval()
-    st = GPT(a.d, a.layers, a.heads, a.ctx, a.seed if a.init == "same" else a.seed + 100).to(dev); opt = torch.optim.AdamW(st.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.1)
+    sseed = a.seed if a.init == "same" else a.seed + 100
+    st = (RopeGPT(a.d, a.layers, a.heads, a.ctx, sseed, a.pos) if a.pos.startswith("rope") else GPT(a.d, a.layers, a.heads, a.ctx, sseed, pos=a.pos)).to(dev); opt = torch.optim.AdamW([q for q in st.parameters() if q.requires_grad], lr=a.lr, betas=(0.9, 0.98), weight_decay=0.1)
     g = torch.Generator().manual_seed(a.seed + 1); J = Junk(tr, a.seed + 2); curve = [[0, bpb(st, va, a.ctx)]]; t0 = time.time()
     U = mu = pc_var = None
     if a.pcs:
@@ -128,8 +161,8 @@ def main():
         else: loss = kd(J.make(a.arm, a.batch, a.ctx))
         opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(st.parameters(), 1.0); opt.step()
         if (s + 1) % 100 == 0: curve.append([s + 1, bpb(st, va, a.ctx)])
-    res = {"pcs": a.pcs, "pc_var": pc_var, "arm": a.arm, "init": a.init, "T": a.T, "seed": a.seed, "parent_bpb": pinfo["val_bpb"], "final_bpb": curve[-1][1], "best_bpb": min(c[1] for c in curve),
-           "steps_to_parent_plus_0.3": next((c[0] for c in curve if c[1] <= pinfo["val_bpb"] + 0.3), None), "sec": round(time.time() - t0, 1), "curve": curve}
+    res = {"pos": a.pos, "pos_periods": sorted(round(float(2 * math.pi / w), 2) for w in st.w.detach().abs().cpu()) if a.pos != "free" else None, "pcs": a.pcs, "pc_var": pc_var, "arm": a.arm, "init": a.init, "T": a.T, "seed": a.seed, "parent_bpb": pinfo["val_bpb"], "final_bpb": curve[-1][1], "best_bpb": min(c[1] for c in curve),
+           "steps_to_parent_plus_0.3": next((c[0] for c in curve if c[1] <= pinfo["val_bpb"] + 0.3), None) if pinfo["val_bpb"] else None, "sec": round(time.time() - t0, 1), "curve": curve}
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":
