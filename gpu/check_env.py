@@ -25,15 +25,27 @@ def checks():
     print("== GPU")
     if not torch.cuda.is_available():
         line("CUDA GPU", "not visible to PyTorch", False)
-        print("\n  PyTorch cannot see an NVIDIA GPU. Usually: the CPU-only PyTorch was installed, or the driver is old.\n  Fix: reinstall PyTorch with the CUDA command in docs/HOME_GPU_SETUP.md, update the NVIDIA driver, then run this again.")
+        print("\n  PyTorch cannot see a GPU. Usually: the CPU-only PyTorch was installed, or the driver is old.\n  NVIDIA: reinstall PyTorch with the CUDA command in docs/HOME_GPU_SETUP.md and update the driver.\n  AMD Radeon: PyTorch needs AMD's ROCm build: docs/HOME_GPU_SETUP.md, AMD section.")
         return None
-    p = torch.cuda.get_device_properties(0); cc = f"sm_{p.major}{p.minor}"; gb = p.total_memory / 2 ** 30
-    line("Card", p.name); line("Memory", f"{gb:.1f} GB"); line("Compute capability", cc)
-    archs = torch.cuda.get_arch_list(); supported = cc in archs or any(a.startswith("compute_") and int(a[8:]) <= p.major * 10 + p.minor for a in archs)
-    line("This PyTorch supports the card", "yes" if supported else f"NO (build has {', '.join(archs)})", supported)
-    try: torch.ones(1, device="cuda").add_(1).item(); line("GPU computes", "yes")
-    except Exception as e: line("GPU computes", f"NO: {e}", False); supported = False
-    if not supported: print("\n  Reinstall PyTorch built for this card (RTX 50-series needs the CUDA 12.8 build): docs/HOME_GPU_SETUP.md"); return None
+    p = torch.cuda.get_device_properties(0); gb = p.total_memory / 2 ** 30; amd = torch.version.hip is not None
+    line("Card", p.name); line("Memory", f"{gb:.1f} GB"); archs = torch.cuda.get_arch_list()
+    if amd:   # AMD Radeon through ROCm: PyTorch still calls the device "cuda"
+        gfx = getattr(p, "gcnArchName", "?").split(":")[0]; line("Backend", f"ROCm / HIP {torch.version.hip}"); line("GPU architecture", gfx)
+        supported = gfx in archs or not archs or os.environ.get("HSA_OVERRIDE_GFX_VERSION")
+        line("This PyTorch supports the card", "yes" if gfx in archs else f"not listed (build has {', '.join(archs) or '?'}); testing anyway", True)
+    else:
+        cc = f"sm_{p.major}{p.minor}"; line("Backend", f"CUDA {torch.version.cuda}"); line("Compute capability", cc)
+        supported = cc in archs or any(a.startswith("compute_") and int(a[8:]) <= p.major * 10 + p.minor for a in archs)
+        line("This PyTorch supports the card", "yes" if supported else f"NO (build has {', '.join(archs)})", supported)
+    try:
+        x = torch.randn(64, 64, device="cuda"); z = torch.complex(x, x); (z @ z.T).abs().sum().item()   # the suite needs complex matrix products
+        line("GPU computes (incl. complex)", "yes"); supported = True
+    except Exception as e:
+        line("GPU computes (incl. complex)", f"NO: {str(e)[:120]}", False); supported = False
+    if not supported:
+        if amd: print("\n  AMD card not working with this PyTorch. RX 7800 XT / 7700 XT (gfx1101): try  HSA_OVERRIDE_GFX_VERSION=11.0.0  (Linux/WSL), see docs/HOME_GPU_SETUP.md, AMD section.")
+        else: print("\n  Reinstall PyTorch built for this card (RTX 50-series needs the CUDA 12.8 build): docs/HOME_GPU_SETUP.md")
+        return None
     line("bf16 (faster mixed precision)", "yes" if torch.cuda.is_bf16_supported() else "no: runs in fp32 (fine, slower)")
     if torch.cuda.device_count() > 1: line("GPUs", f"{torch.cuda.device_count()} (use: python run_suite.py --gpus 0,1)")
     free = shutil.disk_usage(HERE).free / 2 ** 30; line("Free disk", f"{free:.0f} GB (need ~5 GB)", free > 5)

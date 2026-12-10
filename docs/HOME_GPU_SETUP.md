@@ -1,14 +1,15 @@
-# Running the GPU suite on a home / gaming NVIDIA GPU
+# Running the GPU suite on a home / gaming GPU
 
-This works on Windows 10/11 and Linux, on any NVIDIA card from the GTX 10-series up to the RTX 50-series.
-No bash, WSL or CUDA toolkit is needed: only the NVIDIA driver, Python and PyTorch.
+NVIDIA: works on Windows 10/11 and Linux, any card from the GTX 10-series up to the RTX 50-series. No bash, WSL or CUDA toolkit is needed: only the NVIDIA driver, Python and PyTorch.
+
+AMD Radeon (RX 7000 / 9000 series): works through AMD's ROCm build of PyTorch. Steps 1-4 below are the same; step 5 is different: see **AMD Radeon** at the end.
 
 The suite sizes itself to the card's memory:
 
 | Card memory | Examples | Profile picked | What changes |
 | --- | --- | --- | --- |
 | under 10 GB | RTX 2060, 3060 Ti, 3070, 4060, 4060 Ti 8 GB, laptop GPUs | `small` | Colab sizes; the GPT-2 merging test stores its skill updates in half precision with a smaller batch |
-| 10-20 GB | RTX 3060 12 GB, 3080, 4070, 4070 Ti, 4080, 5070, 5080 | `colab` | the sizes used on free Colab |
+| 10-20 GB | RTX 3060 12 GB, 3080, 4070, 4070 Ti, 4080, 5070, 5080; Radeon RX 7800 XT, 7900 GRE, 9070 | `colab` | the sizes used on free Colab |
 | 20 GB and up | RTX 3090, 4090, 5090 | `full` | bigger models, 5 seeds |
 
 Every arm inside one test uses the same settings, so comparisons stay fair whatever the card.
@@ -100,3 +101,39 @@ python run_suite.py --pack
 It writes `results.zip` with every result file but not the large model files (usually a few MB). Send that file.
 
 Folders from different friends never clash (every run has its own name), so they can simply be copied into one `results` folder and summarised with `python analyze_suite.py`.
+
+## AMD Radeon (RX 7000 / 9000 series)
+
+PyTorch talks to Radeon cards through AMD's **ROCm**. The suite's code needs no changes: ROCm PyTorch still calls the GPU `cuda`, and `check_env.py` recognises it.
+What differs is how PyTorch is installed, and that depends on the card and the operating system. Check AMD's support pages first, because the lists change with each ROCm release:
+
+- Linux: https://rocm.docs.amd.com/projects/radeon-ryzen/ (Radeon, native Linux)
+- Windows: the same site, "PyTorch on Windows" and "WSL" pages
+
+**RX 7800 XT / 7700 XT (chip gfx1101)**, as of December 2026:
+
+| Route | Status | Effort |
+| --- | --- | --- |
+| **Linux (Ubuntu 22.04 / 24.04), native** | officially supported by ROCm | dual-boot or a spare drive; most reliable |
+| **Windows 11 + WSL2 (Ubuntu inside Windows)** | officially supported (ROCm 7.2.1 WSL) | no reboot into Linux; install the AMD driver for WSL, then Ubuntu from the Microsoft Store |
+| Windows 11, native AMD PyTorch wheels | not on AMD's list for the 7800 XT (the RX 7700, same chip family, is) | quickest to try; may work, unsupported |
+
+Suggested order: try native Windows first (15 minutes); if `check_env.py` fails, use WSL2.
+
+**Native Windows (try first).** Install the AMD Adrenalin driver and AMD's "PyTorch on Windows" package exactly as AMD's Windows page describes (Python 3.12), inside the `venv` from step 4. Then `pip install -r gpu/requirements.txt` and `python check_env.py`.
+
+**WSL2 or native Linux.** In Ubuntu, follow AMD's "Install PyTorch for Radeon GPUs" page for WSL or Linux (it installs the ROCm runtime and AMD's PyTorch wheels). On native Linux, the ROCm wheels from https://pytorch.org/get-started/locally/ (choose Linux, Pip, ROCm) also work. Then clone the repo inside Ubuntu, make the `venv`, `pip install -r gpu/requirements.txt`, `python check_env.py`.
+
+**If `check_env.py` says the card is not supported** on Linux/WSL (an error mentioning `gfx1101`, "invalid device function" or "no kernel image"), tell ROCm to use the closely related gfx1100 code, then run the check again:
+
+```
+export HSA_OVERRIDE_GFX_VERSION=11.0.0
+python check_env.py
+```
+
+If that passes, keep the `export` line (add it to `~/.bashrc`) before `python run_suite.py`.
+
+Notes for AMD:
+- Do not use `torch-directml`: it lacks the complex-number operations most tests need.
+- A 16 GB card such as the RX 7800 XT runs the `colab` profile; bf16 works on RX 7000/9000.
+- The first run of each test can pause for a minute while ROCm compiles kernels; later runs start fast.

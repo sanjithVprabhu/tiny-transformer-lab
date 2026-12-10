@@ -1,4 +1,4 @@
-"""Run the GPU test suite (docs/GPU_TEST_PLAN.md) on any NVIDIA GPU: Colab, Kaggle, a rented GPU, or a gaming PC.
+"""Run the GPU test suite (docs/GPU_TEST_PLAN.md) on an NVIDIA GPU (Colab, Kaggle, rented, gaming PC) or an AMD Radeon with ROCm PyTorch.
 Works on Windows, Linux and macOS (no bash needed).
 
     python run_suite.py                       # every test, profile picked from the GPU's memory
@@ -9,7 +9,7 @@ Works on Windows, Linux and macOS (no bash needed).
 
 Profiles (same experiments, sized to the GPU; every arm inside a test uses the same settings, so comparisons stay fair):
     small  GPUs with less than 10 GB (RTX 2060/3060 Ti/3070/4060/4070 laptop ...): Colab sizes, GPT-2 deltas kept in fp16, smaller G3 batch
-    colab  10-20 GB (T4, RTX 3060 12 GB, 3080, 4070, 4080, 5070 ...): the Colab sizes, 3 seeds
+    colab  10-20 GB (T4, RTX 3060 12 GB, 3080, 4070, 4080, 5070; Radeon RX 7800 XT, 7900 GRE, 9070 ...): the Colab sizes, 3 seeds
     full   20 GB and up (RTX 3090, 4090, 5090, A100 ...): larger models, 5 seeds
 Every run writes results/<run>/final.json and is skipped once that exists, so stopping and re-running carries on.
 Several GPUs: --gpus 0,1 spreads runs across them.
