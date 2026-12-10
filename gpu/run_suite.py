@@ -19,7 +19,7 @@ Several GPUs: --gpus 0,1 spreads runs across them.
 """
 import argparse, os, subprocess, sys, time
 
-TESTS_DEFAULT = ["G17", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
+TESTS_DEFAULT = ["G17", "G21", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
 PY = sys.executable
 
 def gpu_memory_gb():
@@ -135,6 +135,9 @@ def jobs_for(T, c):
             for dd in ("2", "4", "6", "8", "12", "16"):
                 yield f"g15_width_R_d{dd}_s{s}", ["physics_wave.py", "--arm", "R", "--pen", "0.1", "--d", dd, "--seed", str(s)], None, 0
                 yield f"g15_width_ring_d{dd}_s{s}", ["physics_wave.py", "--arm", "ring-L1", "--d", dd, "--seed", str(s)], None, 0
+            for p in ("59", "97"):   # adaptive collapse: the model picks its own band (gentle and aggressive settings)
+                for cv, pa in (("0.9", "3"), ("0.7", "2")):
+                    yield f"g15_adaptive_c{cv}p{pa}_p{p}_s{s}", ["physics_wave.py", "--arm", "adaptive", "--cover", cv, "--patience", pa, "--p", p, "--seed", str(s)], None, 0
             for ar in ("C-psk8", "C-psk16", "C-conj-psk8", "C-conj-psk16", "C-conj-apsk8", "C-conj-apsk16"):
                 for pen in ("0.0", "0.1"): yield f"g15_{ar}_pen{pen}_s{s}", ["cheap_math.py", "--arm", ar, "--pen", pen, "--seed", str(s)], None, 0
         yield "g15_quantum_probe", ["quantum_probe.py", "--g12", "results", "--out", "results", "--seeds", "5"], "@never", 1
@@ -145,6 +148,25 @@ def jobs_for(T, c):
             for ar in ("free", "pretrained", "helix-init", "helix-lock", "collapse", "sphere"):
                 if ar == "pretrained" and not c["G3"]: continue
                 yield f"g17_{ar}_s{s}", ["llm_numbers.py", "--arm", ar, "--seed", str(s)] + c["G17ARGS"], None, 0
+            for cv, pa in (("0.9", "3"), ("0.7", "2")):   # adaptive collapse on the number embeddings
+                yield f"g17_adaptive_c{cv}p{pa}_s{s}", ["llm_numbers.py", "--arm", "adaptive", "--cover", cv, "--patience", pa, "--seed", str(s)] + c["G17ARGS"], None, 0
+    elif T == "G21":  # combinations: everything that worked, stacked; the frequency tuner; golden-rule (gradient-drive) selection
+        SMALL = ["--arm R", "--arm adaptive --cover 0.7 --patience 2 --sphere", "--arm adaptive --cover 0.7 --patience 2 --score grad",
+                 "--arm adaptive --cover 0.7 --patience 2 --min_waves 3", "--arm adaptive --cover 0.7 --patience 2 --score both --min_waves 3 --sphere",
+                 "--arm collapse --collapse_at 100 --collapse_mode grad", "--arm collapse --collapse_at 50 --collapse_mode grad", "--arm collapse --collapse_at 100 --sphere",
+                 "--arm tuner --J 8", "--arm tuner --J 8 --sphere", "--arm tuner --J 8 --lr 3e-3",
+                 "--arm R --wq pot", "--arm ring-L1 --wq pot", "--arm collapse --collapse_at 100 --sphere --wq pot", "--arm adaptive --cover 0.7 --patience 2 --min_waves 3 --wq pot",
+                 "--arm R --wq tern", "--arm collapse --collapse_at 100 --sphere --wq tern"]
+        for s in range(5):
+            for i, a_ in enumerate(SMALL):
+                for p in ("59", "97"): yield f"g21_small{i}_p{p}_s{s}", ["physics_wave.py", *a_.split(), "--p", p, "--seed", str(s), "--steps", "8000"], None, 0
+            for dd in ("4", "6", "8"):
+                for a_ in ("--arm R", "--arm ring-L1", "--arm collapse --collapse_at 100", "--arm tuner --J 4"):
+                    yield f"g21_width{dd}_{a_.split()[1]}_s{s}", ["physics_wave.py", *a_.split(), "--d", dd, "--seed", str(s), "--steps", "8000"], None, 0
+        LLM = ["--arm tuner --J 16", "--arm adaptive --cover 0.9 --patience 3 --basis fourier --score grad", "--arm adaptive --cover 0.9 --patience 3 --basis fourier",
+               "--arm adaptive --cover 0.9 --patience 3 --score grad", "--arm adaptive --cover 0.9 --patience 3 --basis eigen"]
+        for s in S:
+            for i, a_ in enumerate(LLM): yield f"g21_llm{i}_s{s}", ["llm_numbers.py", *a_.split(), "--seed", str(s)] + c["G17ARGS"], None, 0
     elif T == "G18":  # inference benchmark of every saved model: accuracy, latency, throughput, generation speed, memory
         yield "g18_infer_bench", ["infer_bench.py", "results"], "@never", 0
     elif T == "G20":  # the same experiment across modalities: text (LLM baseline) first, then image, video, audio, omni

@@ -186,8 +186,8 @@ else:
 
 # ---------------- G15 ----------------
 g15c, g15w = {}, {}
-for f in glob.glob(f"{R}/g12_collapse*/final.json"):
-    x = load(f); k = re.search(r"g12_(collapse\d+\w*?)_pen", f)[1]; g15c.setdefault(k, []).append(x)
+for f in glob.glob(f"{R}/g12_collapse*/final.json") + glob.glob(f"{R}/g12_adaptive*/final.json"):
+    x = load(f); k = re.search(r"g12_((?:collapse\d+|adaptive)[\w.-]*?)_pen[\d.]+_(p\d+)", f); g15c.setdefault(k[1] + " " + k[2], []).append(x)
 for f in glob.glob(f"{R}/g12_*_d*_s*/final.json"):
     x = load(f); m = re.search(r"g12_(\w+?)_pen[\d.]+_p\d+_d(\d+)_s", f)
     if m: g15w.setdefault((m[1], int(m[2])), []).append(x)
@@ -202,7 +202,7 @@ else:
 g17 = {}
 for f in glob.glob(f"{R}/g17_*/final.json"):
     x = load(f)
-    if not x.get("skipped"): g17.setdefault((x["d"], x["arm"]), []).append(x)
+    if not x.get("skipped"): g17.setdefault((x["d"], x["arm"] + (f" c{x.get('cover')}p{x.get('patience')}" if x["arm"] == "adaptive" else "")), []).append(x)
 out += ["## G17: number tokens as waves (helix) vs pre-trained GPT-2 embeddings vs from scratch", ""]
 if not g17: out += ["Not run yet.", ""]
 else:
