@@ -97,6 +97,7 @@ def main():
     hit = lambda th: next((c[0] for c in curve if c[1] >= th), None)
     res = {"pcs": a.pcs, "pc_var": pc_var, "student": a.student, "T": a.T, "steps": a.steps, "parent": a.parent, "parent_acc": pacc, "parent_wrong_frac": round(pw.float().mean().item(), 4), "arm": a.arm, "init": a.init, "seed": a.seed,
            "hit50": hit(0.5), "hit90": hit(0.9), "hit95": hit(0.95), "final": curve[-1][1], "best": max(c[1] for c in curve), "final_agree": curve[-1][2], "final_wdist": curve[-1][3], "sec": round(time.time() - t0, 1), "curve_cols": ["step", "test_acc", "agree_with_parent", "weight_dist_to_parent"], "curve": curve}
+    torch.save(st.state_dict(), os.path.join(od, "model.pt")); json.dump(cfg, open(os.path.join(od, "config.json"), "w"))   # for the G18 inference benchmark
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":

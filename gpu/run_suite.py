@@ -307,16 +307,17 @@ def main():
                 else: env.update(CUDA_VISIBLE_DEVICES="", OMP_NUM_THREADS=threads, MKL_NUM_THREADS=threads)
                 print(f"[{time.strftime('%H:%M')}] {T} {n} on {kind.upper()} {dev}", flush=True)
                 log = open(os.path.join("logs", f"{n}.log"), "w", encoding="utf-8")
-                running.append((n, subprocess.Popen([PY] + argv, stdout=log, stderr=subprocess.STDOUT, env=env), log))
+                cmd = [PY] + argv if argv[0] == "-c" else [PY, "telemetry.py", n] + argv   # every run records its time, memory, steps, tokens, energy and cost
+                running.append((n, subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env), log))
                 if len(running) == len(slots):
                     finish(running, failed); running = []
             finish(running, failed)
     if a.list: return
-    subprocess.call([PY, "analyze_suite.py"])
+    subprocess.call([PY, "analyze_suite.py"]); subprocess.call([PY, "cost_report.py"])
     if failed:
         print(f"\n{len(failed)} run(s) failed; see logs/<name>.log: " + ", ".join(failed[:20]))
         print("Out of memory ('out of memory' in the log)? Re-run with --profile small. No internet? Run --prefetch once online, then --offline. Anything else: send the log.")
-    print("Summary: results/SUITE_SUMMARY.md")
+    print("Summary: results/SUITE_SUMMARY.md   Predictions: results/PREDICTIONS.md   Cost, speed, memory: results/COST_REPORT.md")
 
 if __name__ == "__main__":
     main()

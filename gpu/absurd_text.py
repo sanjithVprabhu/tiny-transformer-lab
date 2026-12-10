@@ -171,6 +171,8 @@ def main():
             curve.append(row)
     res = {"pos": a.pos, "pos_periods": sorted(round(float(2 * math.pi / w), 2) for w in st.w.detach().abs().cpu()) if a.pos != "free" else None, "pcs": a.pcs, "pc_var": pc_var, "arm": a.arm, "init": a.init, "T": a.T, "seed": a.seed, "parent_bpb": pinfo["val_bpb"], "final_bpb": curve[-1][1], "best_bpb": min(c[1] for c in curve),
            "final_kl_to_parent": curve[-1][2] if len(curve[-1]) > 2 else None, "curve_cols": ["step", "val_bpb", "kl_to_parent_bits_per_byte"], "steps_to_parent_plus_0.3": next((c[0] for c in curve if c[1] <= pinfo["val_bpb"] + 0.3), None) if pinfo["val_bpb"] else None, "sec": round(time.time() - t0, 1), "curve": curve}
+    torch.save(st.state_dict(), os.path.join(od, "model.pt"))   # for the G18 inference benchmark
+    json.dump({"kind": "byte_gpt", "d": a.d, "layers": a.layers, "heads": a.heads, "ctx": a.ctx, "pos": a.pos, "arm": a.arm, "seed": a.seed}, open(os.path.join(od, "config.json"), "w"))
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":

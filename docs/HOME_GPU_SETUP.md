@@ -78,6 +78,8 @@ Tips for a gaming PC:
 - Laptops: keep it plugged in and on a hard surface.
 - Total time is roughly 25-35 hours on a T4-class card, less on an RTX 3080/4070 or faster. It can be spread over several evenings.
 
+**Cost tracking (optional).** Every run records its time, memory, energy and cost in `results/_telemetry/`, summed up in `results/COST_REPORT.md`. To price your electricity, set your rate per kWh before running, in your currency (Windows PowerShell: `$env:TTL_KWH_PRICE="8"` for Rs 8; Linux/Mac: `export TTL_KWH_PRICE=8`). On a rented GPU set `TTL_GPU_PRICE` to its price per hour.
+
 ## 4. Splitting the work between friends
 
 Each test is independent (except that G9 and G5 share their float controls), so friends can take different tests and the results are merged by copying folders:

@@ -143,6 +143,14 @@ def _():
     j, l = g22("junk_diff"), g22("labels_same"); s = sorted(i for i in set(j) & set(l) if j[i].get("final_agree") is not None and l[i].get("final_agree") is not None)
     return (all(j[i]["final_agree"] > l[i]["final_agree"] for i in s) if s else None), f"agreement junk_diff {[j[i].get('final_agree') for i in s]} vs labels {[l[i].get('final_agree') for i in s]}"
 
+@pred("P16", "G18", "The tuner costs nothing at inference: its batch-1 latency is within 10% of the free model's (same size)", 0.85)
+def _():
+    f = os.path.join(R, "inference.json")
+    if not os.path.exists(f): return None, "not run"
+    I = json.load(open(f)); t = [r["latency_ms"] for r in I if re.match(r"g17_tunerJ16_d", r["run"])]; fr = [r["latency_ms"] for r in I if re.match(r"g17_free_d", r["run"])]
+    if not t or not fr: return None, "not run"
+    return float(np.median(t)) <= 1.1 * float(np.median(fr)), f"tuner {np.median(t):.3f} ms vs free {np.median(fr):.3f} ms"
+
 def main():
     rows, tally = [], {True: [], False: [], None: []}
     for pid, test, st, prior, fn in P:

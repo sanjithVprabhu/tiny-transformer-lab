@@ -51,6 +51,9 @@ def load(run):
         import llm_numbers as LN; m = LN.build(cfg)
     elif kind == "modal":
         import modal_suite as MS; m, _ = MS.build(cfg)
+    elif kind == "byte_gpt":   # G23 students (plain / tuner / RoPE positions)
+        import absurd_text as AT
+        m = AT.RopeGPT(cfg["d"], cfg["layers"], cfg["heads"], cfg["ctx"], cfg["seed"], cfg["pos"]) if cfg["pos"].startswith("rope") else AT.GPT(cfg["d"], cfg["layers"], cfg["heads"], cfg["ctx"], cfg["seed"], pos=cfg["pos"])
     else: return None, cfg
     sd = torch.load(os.path.join(run, "model.pt"), map_location="cpu")
     if kind == "llm_numbers" and cfg["arm"] == "collapse": m.collapsed = True
@@ -86,7 +89,9 @@ def sizes(m, cfg, cheap_numel):
 def bench(run):
     m, cfg = load(run)
     if m is None: return None
-    D = dev(); kind = cfg["kind"]; frac, cheap_numel = export_and_check(m, cfg); n, fp32, packed = sizes(m, cfg, cheap_numel); r = {"run": os.path.basename(run), "kind": kind}
+    D = dev(); kind = cfg["kind"]
+    if D == "cuda": torch.cuda.reset_peak_memory_stats(); base_mem = torch.cuda.memory_allocated()
+    frac, cheap_numel = export_and_check(m, cfg); n, fp32, packed = sizes(m, cfg, cheap_numel); r = {"run": os.path.basename(run), "kind": kind}
     if kind in ("complex_full", "physics_tf"):
         import skills as S; from complex_full import make_task
         _, test = make_task(cfg["task"], seed=0); items = test[:500]; r["accuracy"] = S.accuracy_bytes(m, items, D, max_new=8)
@@ -97,6 +102,9 @@ def bench(run):
             x = torch.from_numpy(np.array(va[: 16 * (cfg["ctx"] + 1)], dtype=np.int64)).view(16, -1).to(D); lo = m(x[:, :-1], full=True).real if cfg["arch"].startswith("cplx") else m(x[:, :-1])
             r["bits_per_byte_prose"] = round(torch.nn.functional.cross_entropy(lo.float().reshape(-1, 256), x[:, 1:].reshape(-1)).item() / math.log(2), 4)
         prompt = torch.randint(0, 256, (1, 32), device=D); fwd = (lambda x: m(x, full=True)) if cfg["arch"].startswith("cplx") else (lambda x: m(x))
+    elif kind == "byte_gpt":
+        fin = json.load(open(os.path.join(run, "final.json"))); r["bits_per_byte_prose"] = fin.get("final_bpb")
+        prompt = torch.randint(0, 256, (1, 32), device=D); fwd = lambda x: m(x); cfg["ctx_gen"] = cfg["ctx"]
     elif kind == "modal":   # accuracy as measured at the end of training; speed on inputs of the right shape
         import modal_suite as MS; fin = json.load(open(os.path.join(run, "final.json"))); r["accuracy"] = fin["final"]
         mod = "image" if cfg["modality"] == "omni" else cfg["modality"]; dim, grid = MS.INPUTS[mod]; n_tok = int(np.prod(grid))
@@ -107,13 +115,14 @@ def bench(run):
     r.update(params=n, fp32_mb=round(fp32, 3), packed_mb=round(packed, 3), latency_ms=round(timeit(lambda: fwd(prompt)) * 1e3, 3))
     big = prompt.repeat(256, *([1] * (prompt.dim() - 1))); r["throughput_per_s"] = round(256 / timeit(lambda: fwd(big), n=10), 1)
     if kind not in ("llm_numbers", "modal"):
-        ctx = cfg.get("ctx", 32) if kind == "text_cheap" else 32
+        ctx = cfg.get("ctx", 32) if kind in ("text_cheap", "byte_gpt") else 32
         def gen():
             x = prompt
             for _ in range(16):
                 lo = fwd(x[:, -ctx:]); lo = lo.real if torch.is_complex(lo) else lo
                 x = torch.cat([x, lo[:, -1].float().argmax(-1, keepdim=True)], 1)
         r["gen_tok_s"] = round(16 / timeit(gen, n=5), 1)
+    if D == "cuda": r["peak_infer_mb"] = round((torch.cuda.max_memory_allocated() - base_mem) / 2**20, 1)   # activations etc. on top of the weights, at batch 256
     r["device"] = D; return r
 
 def main():
@@ -125,7 +134,7 @@ def main():
             if r: rows.append(r); print(r, flush=True)
         except Exception as e: print("skip", run, type(e).__name__, str(e)[:200], flush=True)
     json.dump(rows, open(os.path.join(R, "inference.json"), "w"), indent=1)
-    cols = ["run", "accuracy", "bits_per_byte_prose", "check_cheap", "params", "fp32_mb", "packed_mb", "latency_ms", "throughput_per_s", "gen_tok_s", "device"]
+    cols = ["run", "accuracy", "bits_per_byte_prose", "check_cheap", "params", "fp32_mb", "packed_mb", "latency_ms", "throughput_per_s", "gen_tok_s", "peak_infer_mb", "device"]
     md = ["# G18: inference benchmark", "", "Rounded weights run through float kernels here; packed_mb is what a shift / swap engine would load.", "",
           "| " + " | ".join(cols) + " |", "|" + " --- |" * len(cols)] + ["| " + " | ".join(str(r.get(c, "")) for c in cols) + " |" for r in rows]
     open(os.path.join(R, "INFERENCE.md"), "w").write("\n".join(md)); print("\n".join(md))

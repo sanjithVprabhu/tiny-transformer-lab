@@ -71,6 +71,24 @@ scripts now log so the run can tell us why) - **If wrong, it means**.
 | G17 helix numbers | P3 (90%): helix-init beats free on every seed | CPU 500 vs never | pretrained (GPT-2 rows) vs helix-init: is a hand-built helix as good as real pretraining? | fails: at d 768 numbers are easy from scratch |
 | G18 inference | descriptive | | packed MB vs fp32 MB for every saved model; weights verified cheap after export | |
 
+## Cost, speed and memory (every run)
+
+Every job started by `run_suite.py` goes through `gpu/telemetry.py`, which records wall time, optimizer steps per
+second, training tokens (and samples) per second, peak GPU memory (PyTorch's own count) and peak CPU memory, GPU
+utilisation, power and energy (sampled from nvidia-smi / rocm-smi every 2 s), the rented cost ($/GPU-hour, from a table
+of common cloud prices or `TTL_GPU_PRICE`) and the electricity cost (`TTL_KWH_PRICE`, default $0.12 per kWh).
+`cost_report.py` (run at the end of the suite) adds it up per test and per run in `results/COST_REPORT.md`, next to the
+G18 inference table (accuracy, bits per byte, parameters, fp32 vs packed size, batch-1 latency, batch-256 throughput,
+generation tokens per second, peak inference memory). The G22 and G23 students are now saved, so G18 covers them too.
+
+| What to look at | Why |
+| --- | --- |
+| Steps to target x seconds per step, per arm | the real speed-up: an arm that needs fewer steps but is slower per step may not save anything |
+| Peak GPU memory per arm | the tuner, sphere and collapse add almost no memory; anti-training needs the parent in memory too (about 2x) |
+| Cost per percentage point (rented $ / final accuracy) | what a lab would pay for the same result |
+| P16 (85%): tuner latency within 10% of the free model | the tuner adds 2 x J x d numbers to the embedding, so inference should cost the same |
+| Anti-training's hidden cost | the parent runs a forward pass on every student batch: compare G22 / G23 cost per run with ordinary training, not only steps |
+
 ## Habits for reading the results
 
 1. Before opening `SUITE_SUMMARY.md`, open `PREDICTIONS.md`: confirmed / refuted first, numbers second.
