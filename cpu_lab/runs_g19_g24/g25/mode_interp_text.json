@@ -1,0 +1,164 @@
+{
+ "g23_parent_d128_L2_n3000_s0": [
+  {
+   "mode": 1,
+   "variance": 0.5707,
+   "best_output_label": "non-ASCII byte",
+   "output_r2": 0.418,
+   "pushes_up": "'s' 't' 'e' ' ' 'i' 'a' 'l' 'r'",
+   "pushes_down": "0xeb 0x86 0x8e 0x8f 0x7f 0xf6 0xd4 0xaa",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.465
+  },
+  {
+   "mode": 2,
+   "variance": 0.0796,
+   "best_output_label": "punctuation",
+   "output_r2": 0.163,
+   "pushes_up": "',' 0x0a ')' ' ' ';' ']' '.' '}'",
+   "pushes_down": "'r' 't' 'c' 'b' 'n' 'p' 'v' 'a'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.517
+  },
+  {
+   "mode": 3,
+   "variance": 0.0504,
+   "best_output_label": "capital",
+   "output_r2": 0.408,
+   "pushes_up": "0x0a ',' '.' 'e' ';' 'y' ')' 'i'",
+   "pushes_down": "'P' 'N' 'B' 'S' 'M' 'F' 'T' '4'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.662
+  },
+  {
+   "mode": 4,
+   "variance": 0.0399,
+   "best_output_label": "vowel",
+   "output_r2": 0.392,
+   "pushes_up": "'e' 'o' 'a' 'i' 'h' 'A' 'O' 'u'",
+   "pushes_down": "'n' 'g' 'v' 'x' 0x99 's' 'c' 'm'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.682
+  },
+  {
+   "mode": 5,
+   "variance": 0.0284,
+   "best_output_label": "space",
+   "output_r2": 0.036,
+   "pushes_up": "0xe2 ' ' '*' '\"' '|' 0x0a 'd' ':'",
+   "pushes_down": "0xa6 0x93 0x9c 0xb2 0xd9 0xa3 0xa7 0x94",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.487
+  },
+  {
+   "mode": 6,
+   "variance": 0.0177,
+   "best_output_label": "digit",
+   "output_r2": 0.203,
+   "pushes_up": "'e' 'Q' 'E' 'G' 'M' 0x99 'I' 'T'",
+   "pushes_down": "'1' '4' '<' '3' '|' '[' '0' '8'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.416
+  },
+  {
+   "mode": 7,
+   "variance": 0.0131,
+   "best_output_label": "newline",
+   "output_r2": 0.048,
+   "pushes_up": "'j' '}' '_' 't' '(' 'e' \"'\" ']'",
+   "pushes_down": "0x0a '-' 'h' '|' '~' ' ' 'y' 'r'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.431
+  },
+  {
+   "mode": 8,
+   "variance": 0.0128,
+   "best_output_label": "digit",
+   "output_r2": 0.163,
+   "pushes_up": "'<' 'r' 'Y' 'g' 'm' '&' '>' 'd'",
+   "pushes_down": "'p' '3' 't' 0x80 '5' '2' '6' 0x0a",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.407
+  },
+  {
+   "mode": 9,
+   "variance": 0.012,
+   "best_output_label": "consonant",
+   "output_r2": 0.03,
+   "pushes_up": "'-' '+' 'b' 'i' 'e' 'f' 'g' 0x9d",
+   "pushes_down": "'r' 'l' 'P' 'x' '}' 'h' '.' 'Q'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.502
+  },
+  {
+   "mode": 10,
+   "variance": 0.0095,
+   "best_output_label": "vowel",
+   "output_r2": 0.037,
+   "pushes_up": "'h' 'k' 't' 'w' '`' '|' 'y' '['",
+   "pushes_down": "'r' 'e' 0x80 'a' 'd' '*' 'l' 'Q'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.348
+  },
+  {
+   "mode": 11,
+   "variance": 0.0086,
+   "best_output_label": "digit",
+   "output_r2": 0.084,
+   "pushes_up": "'y' '2' 'k' 0x99 'M' '1' 'd' 0x95",
+   "pushes_down": "'(' 0x80 ':' 0xa5 '?' '\"' '|' '*'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.419
+  },
+  {
+   "mode": 12,
+   "variance": 0.0083,
+   "best_output_label": "newline",
+   "output_r2": 0.01,
+   "pushes_up": "'u' '_' 'd' '(' 'G' 'l' 0x95 \"'\"",
+   "pushes_down": "'x' 'z' '?' 'y' '{' 0x9d 'n' '*'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.387
+  },
+  {
+   "mode": 13,
+   "variance": 0.0079,
+   "best_output_label": "vowel",
+   "output_r2": 0.006,
+   "pushes_up": "0xe2 'k' 'l' 0x9d 'z' 'u' '=' 'P'",
+   "pushes_down": "'x' 'c' 'f' '_' 'q' 0x80 0x85 'I'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.325
+  },
+  {
+   "mode": 14,
+   "variance": 0.0073,
+   "best_output_label": "newline",
+   "output_r2": 0.014,
+   "pushes_up": "'p' 'm' '_' 'r' 'z' 'o' 'u' 'D'",
+   "pushes_down": "0x80 't' '=' 'c' 0x99 'd' 0x85 '^'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.322
+  },
+  {
+   "mode": 15,
+   "variance": 0.0069,
+   "best_output_label": "capital",
+   "output_r2": 0.014,
+   "pushes_up": "'-' 'q' 't' '_' 'g' 'a' ':' '`'",
+   "pushes_down": "'b' 'p' 'u' 'B' 'R' 'S' 'X' '@'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.371
+  },
+  {
+   "mode": 16,
+   "variance": 0.0068,
+   "best_output_label": "vowel",
+   "output_r2": 0.021,
+   "pushes_up": "'v' 'd' ':' 'u' 'o' 0x80 'D' 'K'",
+   "pushes_down": "'r' 'l' 'h' '=' 'R' 'p' '~' '^'",
+   "best_input_label": "exact current byte",
+   "input_r2": 0.389
+  }
+ ]
+}

@@ -1,0 +1,1016 @@
+{
+ "parents_1500/g17_helix-init_d128_L2_s0": [
+  {
+   "mode": 1,
+   "variance": 0.1698,
+   "best_output_label": "mod 5",
+   "output_r2": 0.036,
+   "output_r2_all": {
+    "size": 0.0,
+    "parity": 0.007,
+    "mod 5": 0.036,
+    "mod 10": 0.003,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    47.4,
+    52.1,
+    5.0
+   ],
+   "periodic_2_5_10": 0.047,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.113
+  },
+  {
+   "mode": 2,
+   "variance": 0.1547,
+   "best_output_label": "mod 5",
+   "output_r2": 0.452,
+   "output_r2_all": {
+    "size": 0.138,
+    "parity": 0.003,
+    "mod 5": 0.452,
+    "mod 10": 0.02,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    5.0,
+    521.0,
+    260.5
+   ],
+   "periodic_2_5_10": 0.459,
+   "best_input_label": "which token is at position 2",
+   "input_r2": 0.233
+  },
+  {
+   "mode": 3,
+   "variance": 0.1278,
+   "best_output_label": "mod 5",
+   "output_r2": 0.745,
+   "output_r2_all": {
+    "size": 0.016,
+    "parity": 0.001,
+    "mod 5": 0.745,
+    "mod 10": 0.0,
+    "mod 100": 0.0
+   },
+   "top_periods": [
+    5.0,
+    260.5,
+    5.0
+   ],
+   "periodic_2_5_10": 0.731,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.136
+  },
+  {
+   "mode": 4,
+   "variance": 0.0968,
+   "best_output_label": "mod 5",
+   "output_r2": 0.405,
+   "output_r2_all": {
+    "size": 0.089,
+    "parity": 0.006,
+    "mod 5": 0.405,
+    "mod 10": 0.12,
+    "mod 100": 0.006
+   },
+   "top_periods": [
+    5.0,
+    521.0,
+    260.5
+   ],
+   "periodic_2_5_10": 0.538,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.196
+  },
+  {
+   "mode": 5,
+   "variance": 0.0885,
+   "best_output_label": "mod 5",
+   "output_r2": 0.107,
+   "output_r2_all": {
+    "size": 0.018,
+    "parity": 0.001,
+    "mod 5": 0.107,
+    "mod 10": 0.025,
+    "mod 100": 0.002
+   },
+   "top_periods": [
+    47.4,
+    52.1,
+    5.0
+   ],
+   "periodic_2_5_10": 0.139,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.1
+  },
+  {
+   "mode": 6,
+   "variance": 0.0685,
+   "best_output_label": "parity",
+   "output_r2": 0.854,
+   "output_r2_all": {
+    "size": 0.007,
+    "parity": 0.854,
+    "mod 5": 0.011,
+    "mod 10": 0.038,
+    "mod 100": 0.002
+   },
+   "top_periods": [
+    2.0,
+    2.0,
+    10.0
+   ],
+   "periodic_2_5_10": 0.862,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.185
+  },
+  {
+   "mode": 7,
+   "variance": 0.0604,
+   "best_output_label": "mod 10",
+   "output_r2": 0.808,
+   "output_r2_all": {
+    "size": 0.007,
+    "parity": 0.011,
+    "mod 5": 0.036,
+    "mod 10": 0.808,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    10.0,
+    5.0,
+    9.8
+   ],
+   "periodic_2_5_10": 0.854,
+   "best_input_label": "which token is at position 3",
+   "input_r2": 0.127
+  },
+  {
+   "mode": 8,
+   "variance": 0.0566,
+   "best_output_label": "mod 10",
+   "output_r2": 0.711,
+   "output_r2_all": {
+    "size": 0.001,
+    "parity": 0.04,
+    "mod 5": 0.058,
+    "mod 10": 0.711,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    10.0,
+    5.0,
+    2.0
+   ],
+   "periodic_2_5_10": 0.818,
+   "best_input_label": "which token is at position 2",
+   "input_r2": 0.13
+  },
+  {
+   "mode": 9,
+   "variance": 0.0298,
+   "best_output_label": "mod 10",
+   "output_r2": 0.052,
+   "output_r2_all": {
+    "size": 0.012,
+    "parity": 0.018,
+    "mod 5": 0.005,
+    "mod 10": 0.052,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    260.5,
+    521.0,
+    24.8
+   ],
+   "periodic_2_5_10": 0.191,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.284
+  },
+  {
+   "mode": 10,
+   "variance": 0.0231,
+   "best_output_label": "mod 10",
+   "output_r2": 0.019,
+   "output_r2_all": {
+    "size": 0.004,
+    "parity": 0.001,
+    "mod 5": 0.007,
+    "mod 10": 0.019,
+    "mod 100": 0.017
+   },
+   "top_periods": [
+    5.0,
+    260.5,
+    173.7
+   ],
+   "periodic_2_5_10": 0.42,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.294
+  },
+  {
+   "mode": 11,
+   "variance": 0.0175,
+   "best_output_label": "size",
+   "output_r2": 0.059,
+   "output_r2_all": {
+    "size": 0.059,
+    "parity": 0.001,
+    "mod 5": 0.029,
+    "mod 10": 0.031,
+    "mod 100": 0.007
+   },
+   "top_periods": [
+    521.0,
+    24.8,
+    74.4
+   ],
+   "periodic_2_5_10": 0.147,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.399
+  },
+  {
+   "mode": 12,
+   "variance": 0.0125,
+   "best_output_label": "mod 100",
+   "output_r2": 0.084,
+   "output_r2_all": {
+    "size": 0.0,
+    "parity": 0.001,
+    "mod 5": 0.0,
+    "mod 10": 0.003,
+    "mod 100": 0.084
+   },
+   "top_periods": [
+    24.8,
+    86.8,
+    34.7
+   ],
+   "periodic_2_5_10": 0.13,
+   "best_input_label": "which token is at position 2",
+   "input_r2": 0.133
+  },
+  {
+   "mode": 13,
+   "variance": 0.011,
+   "best_output_label": "mod 100",
+   "output_r2": 0.032,
+   "output_r2_all": {
+    "size": 0.011,
+    "parity": 0.003,
+    "mod 5": 0.006,
+    "mod 10": 0.015,
+    "mod 100": 0.032
+   },
+   "top_periods": [
+    2.0,
+    2.0,
+    24.8
+   ],
+   "periodic_2_5_10": 0.45,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.153
+  },
+  {
+   "mode": 14,
+   "variance": 0.0092,
+   "best_output_label": "mod 100",
+   "output_r2": 0.101,
+   "output_r2_all": {
+    "size": 0.065,
+    "parity": 0.004,
+    "mod 5": 0.008,
+    "mod 10": 0.001,
+    "mod 100": 0.101
+   },
+   "top_periods": [
+    86.8,
+    9.8,
+    32.6
+   ],
+   "periodic_2_5_10": 0.182,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.146
+  },
+  {
+   "mode": 15,
+   "variance": 0.0078,
+   "best_output_label": "size",
+   "output_r2": 0.193,
+   "output_r2_all": {
+    "size": 0.193,
+    "parity": 0.0,
+    "mod 5": 0.001,
+    "mod 10": 0.009,
+    "mod 100": 0.014
+   },
+   "top_periods": [
+    5.0,
+    521.0,
+    260.5
+   ],
+   "periodic_2_5_10": 0.204,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.158
+  },
+  {
+   "mode": 16,
+   "variance": 0.0068,
+   "best_output_label": "size",
+   "output_r2": 0.103,
+   "output_r2_all": {
+    "size": 0.103,
+    "parity": 0.0,
+    "mod 5": 0.008,
+    "mod 10": 0.012,
+    "mod 100": 0.023
+   },
+   "top_periods": [
+    9.8,
+    260.5,
+    10.2
+   ],
+   "periodic_2_5_10": 0.497,
+   "best_input_label": "which token is at position 3",
+   "input_r2": 0.115
+  }
+ ],
+ "parents_1500/g17_helix-init_d128_L2_s1": [
+  {
+   "mode": 1,
+   "variance": 0.1574,
+   "best_output_label": "mod 5",
+   "output_r2": 0.027,
+   "output_r2_all": {
+    "size": 0.013,
+    "parity": 0.002,
+    "mod 5": 0.027,
+    "mod 10": 0.005,
+    "mod 100": 0.002
+   },
+   "top_periods": [
+    47.4,
+    52.1,
+    32.6
+   ],
+   "periodic_2_5_10": 0.036,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.086
+  },
+  {
+   "mode": 2,
+   "variance": 0.1444,
+   "best_output_label": "mod 5",
+   "output_r2": 0.925,
+   "output_r2_all": {
+    "size": 0.004,
+    "parity": 0.001,
+    "mod 5": 0.925,
+    "mod 10": 0.001,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    5.0,
+    5.0,
+    5.1
+   ],
+   "periodic_2_5_10": 0.898,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.166
+  },
+  {
+   "mode": 3,
+   "variance": 0.1345,
+   "best_output_label": "mod 5",
+   "output_r2": 0.849,
+   "output_r2_all": {
+    "size": 0.002,
+    "parity": 0.062,
+    "mod 5": 0.849,
+    "mod 10": 0.002,
+    "mod 100": 0.005
+   },
+   "top_periods": [
+    5.0,
+    2.0,
+    5.0
+   ],
+   "periodic_2_5_10": 0.897,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.127
+  },
+  {
+   "mode": 4,
+   "variance": 0.1099,
+   "best_output_label": "size",
+   "output_r2": 0.148,
+   "output_r2_all": {
+    "size": 0.148,
+    "parity": 0.052,
+    "mod 5": 0.042,
+    "mod 10": 0.004,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    260.5,
+    521.0,
+    47.4
+   ],
+   "periodic_2_5_10": 0.102,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.144
+  },
+  {
+   "mode": 5,
+   "variance": 0.0997,
+   "best_output_label": "parity",
+   "output_r2": 0.05,
+   "output_r2_all": {
+    "size": 0.023,
+    "parity": 0.05,
+    "mod 5": 0.01,
+    "mod 10": 0.005,
+    "mod 100": 0.008
+   },
+   "top_periods": [
+    47.4,
+    52.1,
+    260.5
+   ],
+   "periodic_2_5_10": 0.066,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.089
+  },
+  {
+   "mode": 6,
+   "variance": 0.0816,
+   "best_output_label": "parity",
+   "output_r2": 0.741,
+   "output_r2_all": {
+    "size": 0.019,
+    "parity": 0.741,
+    "mod 5": 0.05,
+    "mod 10": 0.04,
+    "mod 100": 0.0
+   },
+   "top_periods": [
+    2.0,
+    2.0,
+    260.5
+   ],
+   "periodic_2_5_10": 0.79,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.123
+  },
+  {
+   "mode": 7,
+   "variance": 0.0583,
+   "best_output_label": "mod 10",
+   "output_r2": 0.761,
+   "output_r2_all": {
+    "size": 0.019,
+    "parity": 0.0,
+    "mod 5": 0.002,
+    "mod 10": 0.761,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    10.0,
+    260.5,
+    521.0
+   ],
+   "periodic_2_5_10": 0.772,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.109
+  },
+  {
+   "mode": 8,
+   "variance": 0.0542,
+   "best_output_label": "mod 10",
+   "output_r2": 0.447,
+   "output_r2_all": {
+    "size": 0.059,
+    "parity": 0.01,
+    "mod 5": 0.005,
+    "mod 10": 0.447,
+    "mod 100": 0.01
+   },
+   "top_periods": [
+    10.0,
+    260.5,
+    521.0
+   ],
+   "periodic_2_5_10": 0.469,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.109
+  },
+  {
+   "mode": 9,
+   "variance": 0.0413,
+   "best_output_label": "mod 10",
+   "output_r2": 0.567,
+   "output_r2_all": {
+    "size": 0.011,
+    "parity": 0.025,
+    "mod 5": 0.005,
+    "mod 10": 0.567,
+    "mod 100": 0.01
+   },
+   "top_periods": [
+    10.0,
+    260.5,
+    521.0
+   ],
+   "periodic_2_5_10": 0.618,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.097
+  },
+  {
+   "mode": 10,
+   "variance": 0.0156,
+   "best_output_label": "mod 100",
+   "output_r2": 0.055,
+   "output_r2_all": {
+    "size": 0.01,
+    "parity": 0.001,
+    "mod 5": 0.001,
+    "mod 10": 0.0,
+    "mod 100": 0.055
+   },
+   "top_periods": [
+    24.8,
+    32.6,
+    23.7
+   ],
+   "periodic_2_5_10": 0.044,
+   "best_input_label": "which token is at position 2",
+   "input_r2": 0.114
+  },
+  {
+   "mode": 11,
+   "variance": 0.0125,
+   "best_output_label": "mod 100",
+   "output_r2": 0.064,
+   "output_r2_all": {
+    "size": 0.002,
+    "parity": 0.012,
+    "mod 5": 0.003,
+    "mod 10": 0.003,
+    "mod 100": 0.064
+   },
+   "top_periods": [
+    2.0,
+    5.1,
+    2.0
+   ],
+   "periodic_2_5_10": 0.649,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.092
+  },
+  {
+   "mode": 12,
+   "variance": 0.0097,
+   "best_output_label": "mod 100",
+   "output_r2": 0.042,
+   "output_r2_all": {
+    "size": 0.033,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.012,
+    "mod 100": 0.042
+   },
+   "top_periods": [
+    2.0,
+    2.0,
+    2.0
+   ],
+   "periodic_2_5_10": 0.477,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.1
+  },
+  {
+   "mode": 13,
+   "variance": 0.0086,
+   "best_output_label": "mod 100",
+   "output_r2": 0.172,
+   "output_r2_all": {
+    "size": 0.051,
+    "parity": 0.0,
+    "mod 5": 0.006,
+    "mod 10": 0.004,
+    "mod 100": 0.172
+   },
+   "top_periods": [
+    104.2,
+    86.8,
+    260.5
+   ],
+   "periodic_2_5_10": 0.059,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.121
+  },
+  {
+   "mode": 14,
+   "variance": 0.008,
+   "best_output_label": "mod 100",
+   "output_r2": 0.157,
+   "output_r2_all": {
+    "size": 0.028,
+    "parity": 0.003,
+    "mod 5": 0.001,
+    "mod 10": 0.016,
+    "mod 100": 0.157
+   },
+   "top_periods": [
+    104.2,
+    74.4,
+    10.2
+   ],
+   "periodic_2_5_10": 0.296,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.15
+  },
+  {
+   "mode": 15,
+   "variance": 0.0067,
+   "best_output_label": "mod 100",
+   "output_r2": 0.121,
+   "output_r2_all": {
+    "size": 0.031,
+    "parity": 0.001,
+    "mod 5": 0.001,
+    "mod 10": 0.001,
+    "mod 100": 0.121
+   },
+   "top_periods": [
+    9.8,
+    10.2,
+    104.2
+   ],
+   "periodic_2_5_10": 0.383,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.103
+  },
+  {
+   "mode": 16,
+   "variance": 0.0058,
+   "best_output_label": "mod 100",
+   "output_r2": 0.041,
+   "output_r2_all": {
+    "size": 0.022,
+    "parity": 0.001,
+    "mod 5": 0.002,
+    "mod 10": 0.006,
+    "mod 100": 0.041
+   },
+   "top_periods": [
+    5.0,
+    5.1,
+    104.2
+   ],
+   "periodic_2_5_10": 0.523,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.106
+  }
+ ],
+ "parents_3000/g17_free_d128_L2_s0": [
+  {
+   "mode": 1,
+   "variance": 0.2429,
+   "best_output_label": "mod 100",
+   "output_r2": 0.016,
+   "output_r2_all": {
+    "size": 0.008,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.001,
+    "mod 100": 0.016
+   },
+   "top_periods": [
+    28.9,
+    27.4,
+    26.0
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 3",
+   "input_r2": 0.096
+  },
+  {
+   "mode": 2,
+   "variance": 0.1615,
+   "best_output_label": "size",
+   "output_r2": 0.005,
+   "output_r2_all": {
+    "size": 0.005,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.001
+   },
+   "top_periods": [
+    47.4,
+    30.6,
+    28.9
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.085
+  },
+  {
+   "mode": 3,
+   "variance": 0.1334,
+   "best_output_label": "size",
+   "output_r2": 0.014,
+   "output_r2_all": {
+    "size": 0.014,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.004
+   },
+   "top_periods": [
+    37.2,
+    47.4,
+    28.9
+   ],
+   "periodic_2_5_10": 0.0,
+   "best_input_label": "which token is at position 3",
+   "input_r2": 0.097
+  },
+  {
+   "mode": 4,
+   "variance": 0.0882,
+   "best_output_label": "mod 100",
+   "output_r2": 0.016,
+   "output_r2_all": {
+    "size": 0.006,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.016
+   },
+   "top_periods": [
+    32.6,
+    130.2,
+    52.1
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.135
+  },
+  {
+   "mode": 5,
+   "variance": 0.0775,
+   "best_output_label": "size",
+   "output_r2": 0.033,
+   "output_r2_all": {
+    "size": 0.033,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.021
+   },
+   "top_periods": [
+    37.2,
+    47.4,
+    52.1
+   ],
+   "periodic_2_5_10": 0.0,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.106
+  },
+  {
+   "mode": 6,
+   "variance": 0.0569,
+   "best_output_label": "size",
+   "output_r2": 0.031,
+   "output_r2_all": {
+    "size": 0.031,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.011
+   },
+   "top_periods": [
+    74.4,
+    43.4,
+    34.7
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.091
+  },
+  {
+   "mode": 7,
+   "variance": 0.0472,
+   "best_output_label": "mod 100",
+   "output_r2": 0.185,
+   "output_r2_all": {
+    "size": 0.024,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.185
+   },
+   "top_periods": [
+    104.2,
+    57.9,
+    130.2
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.113
+  },
+  {
+   "mode": 8,
+   "variance": 0.0361,
+   "best_output_label": "mod 100",
+   "output_r2": 0.072,
+   "output_r2_all": {
+    "size": 0.001,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.072
+   },
+   "top_periods": [
+    34.7,
+    47.4,
+    65.1
+   ],
+   "periodic_2_5_10": 0.0,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.09
+  },
+  {
+   "mode": 9,
+   "variance": 0.0295,
+   "best_output_label": "size",
+   "output_r2": 0.035,
+   "output_r2_all": {
+    "size": 0.035,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.004
+   },
+   "top_periods": [
+    260.5,
+    26.0,
+    130.2
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.174
+  },
+  {
+   "mode": 10,
+   "variance": 0.0203,
+   "best_output_label": "mod 100",
+   "output_r2": 0.066,
+   "output_r2_all": {
+    "size": 0.003,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.066
+   },
+   "top_periods": [
+    74.4,
+    173.7,
+    260.5
+   ],
+   "periodic_2_5_10": 0.0,
+   "best_input_label": "which token is at position 1",
+   "input_r2": 0.095
+  },
+  {
+   "mode": 11,
+   "variance": 0.0173,
+   "best_output_label": "size",
+   "output_r2": 0.258,
+   "output_r2_all": {
+    "size": 0.258,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.056
+   },
+   "top_periods": [
+    521.0,
+    130.2,
+    104.2
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.144
+  },
+  {
+   "mode": 12,
+   "variance": 0.0142,
+   "best_output_label": "mod 100",
+   "output_r2": 0.091,
+   "output_r2_all": {
+    "size": 0.083,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.001,
+    "mod 100": 0.091
+   },
+   "top_periods": [
+    521.0,
+    260.5,
+    104.2
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.095
+  },
+  {
+   "mode": 13,
+   "variance": 0.013,
+   "best_output_label": "mod 100",
+   "output_r2": 0.07,
+   "output_r2_all": {
+    "size": 0.0,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.07
+   },
+   "top_periods": [
+    260.5,
+    173.7,
+    86.8
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.14
+  },
+  {
+   "mode": 14,
+   "variance": 0.0111,
+   "best_output_label": "size",
+   "output_r2": 0.075,
+   "output_r2_all": {
+    "size": 0.075,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.021
+   },
+   "top_periods": [
+    52.1,
+    521.0,
+    47.4
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.114
+  },
+  {
+   "mode": 15,
+   "variance": 0.008,
+   "best_output_label": "size",
+   "output_r2": 0.095,
+   "output_r2_all": {
+    "size": 0.095,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.004
+   },
+   "top_periods": [
+    173.7,
+    521.0,
+    86.8
+   ],
+   "periodic_2_5_10": 0.0,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.128
+  },
+  {
+   "mode": 16,
+   "variance": 0.0069,
+   "best_output_label": "size",
+   "output_r2": 0.132,
+   "output_r2_all": {
+    "size": 0.132,
+    "parity": 0.0,
+    "mod 5": 0.0,
+    "mod 10": 0.0,
+    "mod 100": 0.022
+   },
+   "top_periods": [
+    86.8,
+    521.0,
+    74.4
+   ],
+   "periodic_2_5_10": 0.001,
+   "best_input_label": "which token is at position 4",
+   "input_r2": 0.109
+  }
+ ]
+}

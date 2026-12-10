@@ -17,6 +17,8 @@ G21-G24 added), with conditions and kill criteria in [GPU_TEST_PLAN.md](GPU_TEST
 | **Waves rescue cheap weights** | power-of-two weights: free embedding 3700-3800 / 1800 steps; inside ring waves 1300 / 1300 | - | Small |
 | **Adaptive collapse needs a floor** | aggressive collapse to 1 wave: mod 97 85%, LLM numbers 0.7%; floor of 3 waves: 100% at 900. One wave = a wide interference peak (one-slit grating) | - | Small |
 
+| **Noise modes are partly readable** (G25) | number parent: 4-5 of the top 16 modes are its parity / period-5 / period-10 clocks; text parent: modes read as vowels vs consonants, capitals, punctuation, real letters vs junk bytes | probing / interpretability of logits | Small, new angle: reading a model from how it is wrong |
+
 ## What did not hold
 
 | Idea | Result |
@@ -28,6 +30,7 @@ G21-G24 added), with conditions and kill criteria in [GPU_TEST_PLAN.md](GPU_TEST
 | A made-up language as nonsense | 5.14 / 4.80 bits per byte: no transfer to English |
 | Pauli-style exclusion between dials | did not fix dials that all lock onto one frequency (mod 97: 44-98%) |
 | Adaptive collapse for LLM number tokens | 95.5% at 8000 (keeps slow waves only; spectral bias), ring basis 81%, gradient-ranked 76%: the tuner wins outright |
+| The readable clock modes carry the skill (G25) | removing the 8 clock modes (56% / 68%) hurts about as much as removing 8 non-clock modes of the same sizes (50% / 63%); random removal (mostly small modes) barely hurts (85% / 92%). Transfer tracks mode size, not readability |
 | "The dials discovered base 10" | retracted: the number task has no decimal structure, so dials near period 10 there are not evidence of decimals |
 
 ## Cross-modal suite (G20, d 64, offline generated data)

@@ -47,6 +47,15 @@ scripts now log so the run can tell us why) - **If wrong, it means**.
 | Watch | `G24_ANTI_PROBE.md`: re-run the coverage vs dimension correlation with the bigger parents. If low-dimensional wrongness starts to track transfer on numbers too, Sanjith's "small plane" explanation gains ground. |
 | If wrong | Modes needed grow with model size (64 no longer enough): the wrongness signal scales with the model, which is itself a finding about how much a model's mistakes encode. |
 
+### G25: what the noise modes encode
+
+| | |
+| --- | --- |
+| Prediction | P17 (70%): at least 3 of the top 16 number modes are readable (parity, mod 5, mod 10). P18 (60%): removing the 8 clock modes hurts more than removing 8 size-matched non-clock modes. |
+| Why | CPU: 4 / 5 readable (P17 confirmed). P18 was refuted on CPU (clocks 56% / 68% vs matched 50% / 63%), so 60% is our prior that a bigger parent changes this. |
+| Watch | `G25_MODE_INTERP.md`: does the largest, unlabelled mode get a label at GPU size (it may be a "size band" or a carry pattern)? Do text modes become more linguistic (word boundaries, syllables) with a stronger parent? |
+| If wrong | P18 holds at scale: readable modes start to matter more than their size as models grow, which would make mode-reading a practical interpretability tool. |
+
 ### G20 / G19: across modalities
 
 | | |
