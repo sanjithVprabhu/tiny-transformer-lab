@@ -128,6 +128,7 @@ def main():
             model.eval(); acc = accuracy(model, Xte, yte, dev); model.train(); curve.append([s + 1, round(acc, 4)])
             hit95 = hit95 or (s + 1 if acc >= 0.95 else None); hit99 = hit99 or (s + 1 if acc >= 0.99 else None)
             if hit99 and s + 1 >= hit99 + 1000: break
+    if not curve: model.eval(); curve.append([s + 1, round(accuracy(model, Xte, yte, dev), 4)]); model.train()   # run shorter than one eval interval
     torch.save(model.state_dict(), os.path.join(od, "model.pt")); json.dump(cfg, open(os.path.join(od, "config.json"), "w"))
     with torch.no_grad(): np.save(os.path.join(od, "num_emb.npy"), model.emb()[:N].cpu().numpy())
     res = {**cfg, "hit95": hit95, "hit99": hit99, "final_test_acc": curve[-1][1], "steps_run": s + 1, "kept_waves": band.kept() if a.arm == "adaptive" else kept, "band_log": band.log if a.arm == "adaptive" else None, "sec": round(time.time() - t0, 1), "curve": curve,

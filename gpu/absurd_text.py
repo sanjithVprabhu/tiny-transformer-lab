@@ -37,7 +37,7 @@ def batch(src, n, ctx, g):
 
 @torch.no_grad()
 def bpb(m, val, ctx, n=64):
-    g = torch.Generator().manual_seed(0); x, y = batch(val, n, ctx, g); m.eval()
+    g = torch.Generator().manual_seed(0); x, y = batch(val, n, ctx, g); dv = next(m.parameters()).device; x, y = x.to(dv), y.to(dv); m.eval()
     r = F.cross_entropy(m(x).reshape(-1, 256), y.reshape(-1)).item() / math.log(2); m.train(); return round(r, 4)
 
 class Junk:
@@ -89,37 +89,37 @@ def main():
     ap.add_argument("--batch", type=int, default=64); ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--T", type=float, default=1.0)
     ap.add_argument("--pcs", type=int, default=0, help="G24: copy only the top-K principal noise modes of the parent's answers");
     ap.add_argument("--data", default="data/prose"); ap.add_argument("--out", default="results")
-    a = ap.parse_args()
+    a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
     od = os.path.join(a.out, f"g23_{a.arm}_{a.init}" + (f"_T{a.T:g}" if a.T != 1 else "") + (f"_pc{a.pcs}" if a.pcs else "") + f"_d{a.d}_s{a.seed}"); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
     tr = torch.from_numpy(np.fromfile(os.path.join(a.data, "train.bin"), dtype=np.uint8).astype(np.int64)); va = torch.from_numpy(np.fromfile(os.path.join(a.data, "val.bin"), dtype=np.uint8).astype(np.int64))
     pp = os.path.join(a.out, f"g23_parent_d{a.d}_L{a.layers}_n{a.parent_steps}_s{a.seed}"); os.makedirs(pp, exist_ok=True)
-    par = GPT(a.d, a.layers, a.heads, a.ctx, a.seed)
-    if os.path.exists(os.path.join(pp, "model.pt")): par.load_state_dict(torch.load(os.path.join(pp, "model.pt"))); pinfo = json.load(open(os.path.join(pp, "final.json")))
+    par = GPT(a.d, a.layers, a.heads, a.ctx, a.seed).to(dev)
+    if os.path.exists(os.path.join(pp, "model.pt")): par.load_state_dict(torch.load(os.path.join(pp, "model.pt"), map_location=dev)); pinfo = json.load(open(os.path.join(pp, "final.json")))
     else:   # train the parent once (ordinary next-byte training), shared by every arm with this seed
         opt = torch.optim.AdamW(par.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.1); g = torch.Generator().manual_seed(a.seed + 50); pc = []
         for s in range(a.parent_steps):
             for gr in opt.param_groups: gr["lr"] = a.lr * min(1, (s + 1) / 200)
-            x, y = batch(tr, a.batch, a.ctx, g); loss = F.cross_entropy(par(x).reshape(-1, 256), y.reshape(-1))
+            x, y = batch(tr, a.batch, a.ctx, g); x, y = x.to(dev), y.to(dev); loss = F.cross_entropy(par(x).reshape(-1, 256), y.reshape(-1))
             opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(par.parameters(), 1.0); opt.step()
             if (s + 1) % 500 == 0: pc.append([s + 1, bpb(par, va, a.ctx)])
         pinfo = {"val_bpb": bpb(par, va, a.ctx), "curve": pc}; json.dump(pinfo, open(os.path.join(pp, "final.json"), "w")); torch.save(par.state_dict(), os.path.join(pp, "model.pt"))
     par.eval()
-    st = GPT(a.d, a.layers, a.heads, a.ctx, a.seed if a.init == "same" else a.seed + 100); opt = torch.optim.AdamW(st.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.1)
+    st = GPT(a.d, a.layers, a.heads, a.ctx, a.seed if a.init == "same" else a.seed + 100).to(dev); opt = torch.optim.AdamW(st.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.1)
     g = torch.Generator().manual_seed(a.seed + 1); J = Junk(tr, a.seed + 2); curve = [[0, bpb(st, va, a.ctx)]]; t0 = time.time()
     U = mu = pc_var = None
     if a.pcs:
         with torch.no_grad():
             Xp = J.make(a.arm if a.arm not in ("labels", "real", "junk+labels") else "junk", 256, a.ctx) if a.arm not in ("labels", "real") else batch(tr, 256, a.ctx, torch.Generator().manual_seed(99))[0]
-            Z = par(Xp).reshape(-1, 256); Z = Z - Z.mean(-1, keepdim=True); mu = Z.mean(0)
+            Z = par(Xp.to(dev)).reshape(-1, 256); Z = Z - Z.mean(-1, keepdim=True); mu = Z.mean(0)
             _, S, Vh = torch.linalg.svd(Z - mu, full_matrices=False); U = Vh[:a.pcs].T; pc_var = round(float((S[:a.pcs] ** 2).sum() / (S ** 2).sum()), 4)
     def kd(x):
         with torch.no_grad():
-            z = par(x)
+            x = x.to(dev); z = par(x)
             if U is not None: z = z - z.mean(-1, keepdim=True); z = mu + ((z - mu) @ U) @ U.T
             t = F.log_softmax(z / a.T, -1)
         return F.kl_div(F.log_softmax(st(x) / a.T, -1).reshape(-1, 256), t.reshape(-1, 256), log_target=True, reduction="batchmean") * a.T ** 2
-    def lab(n): x, y = batch(tr, n, a.ctx, g); return F.cross_entropy(st(x).reshape(-1, 256), y.reshape(-1))
+    def lab(n): x, y = batch(tr, n, a.ctx, g); x, y = x.to(dev), y.to(dev); return F.cross_entropy(st(x).reshape(-1, 256), y.reshape(-1))
     for s in range(a.steps):
         for gr in opt.param_groups: gr["lr"] = a.lr * min(1, (s + 1) / 200)
         if a.arm == "labels": loss = lab(a.batch)

@@ -32,7 +32,7 @@ def parent(out, arm, steps, seed, d, layers):
     name = f"g17_{arm}_d{d}_L{layers}_s{seed}"; od = os.path.join(out, "parents_" + str(steps)); p = os.path.join(od, name)
     if not os.path.exists(os.path.join(p, "model.pt")):
         subprocess.check_call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "llm_numbers.py"), "--arm", arm, "--d", str(d), "--layers", str(layers),
-                               "--steps", str(steps), "--seed", str(seed), "--out", od])
+                               "--steps", str(steps), "--eval_every", str(min(250, steps)), "--seed", str(seed), "--out", od])
     cfg = json.load(open(os.path.join(p, "config.json"))); m = L.build(cfg); m.load_state_dict(torch.load(os.path.join(p, "model.pt"), map_location="cpu")); m.eval()
     return m, json.load(open(os.path.join(p, "final.json")))["final_test_acc"]
 
@@ -49,17 +49,18 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--arm", required=True); ap.add_argument("--init", default="same", choices=["same", "diff"])
     ap.add_argument("--parent", default="strong", choices=["strong", "weak"]); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--d", type=int, default=128); ap.add_argument("--layers", type=int, default=2); ap.add_argument("--steps", type=int, default=1500)
-    ap.add_argument("--batch", type=int, default=512); ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--T", type=float, default=1.0); ap.add_argument("--pcs", type=int, default=0, help="G24 anti-training: copy only the top-K principal 'noise modes' of the parent's answers (0 = all)");
+    ap.add_argument("--batch", type=int, default=512); ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--parent_steps", type=int, default=0, help="parent training steps (0 = 1500 strong / 3000 weak)")
+    ap.add_argument("--T", type=float, default=1.0); ap.add_argument("--pcs", type=int, default=0, help="G24 anti-training: copy only the top-K principal 'noise modes' of the parent's answers (0 = all)");
     ap.add_argument("--student", default="free", choices=["free", "tuner"], help="tuner = frozen random Fourier features (the G21 winner) + free table"); ap.add_argument("--out", default="results")
-    a = ap.parse_args(); torch.set_num_threads(max(1, torch.get_num_threads()))
+    a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
     od = os.path.join(a.out, f"g22_{a.parent}_{a.arm}_{a.init}" + ("" if a.student == "free" else "_" + a.student) + (f"_T{a.T:g}" if a.T != 1 else "") + (f"_pc{a.pcs}" if a.pcs else "") + (f"_n{a.steps}" if a.steps != 1500 else "") + f"_s{a.seed}"); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
-    par, pacc = (parent(a.out, "helix-init", 1500, a.seed, a.d, a.layers) if a.parent == "strong" else parent(a.out, "free", 3000, a.seed, a.d, a.layers))
-    Xtr, ytr, Xte, yte = L.data(a.seed); g = torch.Generator().manual_seed(a.seed + 1)
-    with torch.no_grad(): pw = torch.cat([par(Xtr[i:i + 4096])[:, -1, :L.N].argmax(-1) for i in range(0, len(Xtr), 4096)]) != ytr     # where the parent is wrong
+    par, pacc = (parent(a.out, "helix-init", a.parent_steps or 1500, a.seed, a.d, a.layers) if a.parent == "strong" else parent(a.out, "free", a.parent_steps or 3000, a.seed, a.d, a.layers))
+    par = par.to(dev); Xtr, ytr, Xte, yte = L.data(a.seed); g = torch.Generator().manual_seed(a.seed + 1)
+    with torch.no_grad(): pw = torch.cat([par(Xtr[i:i + 4096].to(dev))[:, -1, :L.N].argmax(-1).cpu() for i in range(0, len(Xtr), 4096)]) != ytr     # where the parent is wrong
     pool = {"wrong": pw.nonzero().flatten(), "right": (~pw).nonzero().flatten(), "real": torch.arange(len(Xtr))}
     cfg = {"kind": "llm_numbers", "arm": a.student, "J": 16, "d": a.d, "layers": a.layers, "heads": 4, "seed": a.seed if a.init == "same" else a.seed + 100, "K": 10}
-    st = L.build(cfg)
+    st = L.build(cfg).to(dev)
     if a.student == "tuner": st.w.requires_grad_(False)
     opt = torch.optim.AdamW([q for q in st.parameters() if q.requires_grad], lr=a.lr, betas=(0.9, 0.98), weight_decay=0.1); curve = []; t0 = time.time()
     ev = torch.randperm(len(Xte), generator=torch.Generator().manual_seed(0))[:3000]
@@ -67,16 +68,16 @@ def main():
     if a.pcs:   # the parent's "noise modes": principal directions of its (row-centred) logits on a pool of this arm's prompts
         with torch.no_grad():
             Xp = junk(a.arm if a.arm not in ("labels", "real", "wrong", "right", "junk+labels") else "junk", 8192, torch.Generator().manual_seed(99))
-            Z = torch.cat([par(Xp[i:i + 2048])[:, -1, :L.N] for i in range(0, 8192, 2048)]); Z = Z - Z.mean(-1, keepdim=True); mu = Z.mean(0)
+            Z = torch.cat([par(Xp[i:i + 2048].to(dev))[:, -1, :L.N] for i in range(0, 8192, 2048)]); Z = Z - Z.mean(-1, keepdim=True); mu = Z.mean(0)
             _, S, Vh = torch.linalg.svd(Z - mu, full_matrices=False); U = Vh[:a.pcs].T; pc_var = round(float((S[:a.pcs] ** 2).sum() / (S ** 2).sum()), 4)
     def kd(x):
         with torch.no_grad():
-            z = par(x)[:, -1, :L.N]
+            x = x.to(dev); z = par(x)[:, -1, :L.N]
             if U is not None: z = z - z.mean(-1, keepdim=True); z = mu + ((z - mu) @ U) @ U.T
             t = F.log_softmax(z / a.T, -1)
         return F.kl_div(F.log_softmax(st(x)[:, -1, :L.N] / a.T, -1), t, log_target=True, reduction="batchmean") * a.T ** 2
     def lab(n):
-        i = torch.randint(0, len(Xtr), (n,), generator=g); return F.cross_entropy(st(Xtr[i])[:, -1, :L.N], ytr[i])
+        i = torch.randint(0, len(Xtr), (n,), generator=g); return F.cross_entropy(st(Xtr[i].to(dev))[:, -1, :L.N], ytr[i].to(dev))
     for s in range(a.steps):
         for gr in opt.param_groups: gr["lr"] = a.lr * min(1, (s + 1) / 200)
         if a.arm == "labels": loss = lab(a.batch)
@@ -86,7 +87,8 @@ def main():
         else: loss = kd(junk(a.arm, a.batch, g))
         opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(st.parameters(), 1.0); opt.step()
         if (s + 1) % 100 == 0:
-            st.eval(); acc = L.accuracy(st, Xte[ev], yte[ev], "cpu"); st.train(); curve.append([s + 1, round(acc, 4)])
+            st.eval(); acc = L.accuracy(st, Xte[ev], yte[ev], dev); st.train(); curve.append([s + 1, round(acc, 4)])
+    if not curve: st.eval(); curve.append([a.steps, round(L.accuracy(st, Xte[ev], yte[ev], dev), 4)])
     hit = lambda th: next((c[0] for c in curve if c[1] >= th), None)
     res = {"pcs": a.pcs, "pc_var": pc_var, "student": a.student, "T": a.T, "steps": a.steps, "parent": a.parent, "parent_acc": pacc, "parent_wrong_frac": round(pw.float().mean().item(), 4), "arm": a.arm, "init": a.init, "seed": a.seed,
            "hit50": hit(0.5), "hit90": hit(0.9), "hit95": hit(0.95), "final": curve[-1][1], "best": max(c[1] for c in curve), "sec": round(time.time() - t0, 1), "curve": curve}

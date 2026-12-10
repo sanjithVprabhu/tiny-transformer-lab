@@ -19,7 +19,7 @@ Several GPUs: --gpus 0,1 spreads runs across them.
 """
 import argparse, os, subprocess, sys, time
 
-TESTS_DEFAULT = ["G17", "G21", "G22", "G23", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
+TESTS_DEFAULT = ["G17", "G21", "G22", "G23", "G24", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
 PY = sys.executable
 
 def gpu_memory_gb():
@@ -184,6 +184,14 @@ def jobs_for(T, c):
             for ar, ini, extra in (("labels", "same", []), ("real", "same", []), ("junk", "same", []), ("junk", "diff", []), ("salad", "same", []), ("shuffle", "same", []),
                                    ("letters", "same", []), ("bytes", "same", []), ("real", "same", ["--T", "4"]), ("junk+labels", "same", [])):
                 yield f"g23_{ar}_{ini}{'_T4' if extra else ''}_s{s}", ["absurd_text.py", "--arm", ar, "--init", ini, "--seed", str(s), *extra] + c["G23ARGS"], None, 1
+    elif T == "G24":  # anti-training: the shape of a model's wrongness; copy only its top-K "noise modes"; a made-up language (run after G22, G23)
+        for s in S:
+            for k in ("4", "16", "64"):
+                yield f"g24_num_junk_pc{k}_s{s}", ["absurd_distill.py", "--arm", "junk", "--pcs", k, "--seed", str(s)] + c["G22ARGS"], None, 0
+                yield f"g24_text_junk_pc{k}_s{s}", ["absurd_text.py", "--arm", "junk", "--pcs", k, "--seed", str(s)] + c["G23ARGS"], None, 0
+            for k in ("4", "16"): yield f"g24_num_format_pc{k}_s{s}", ["absurd_distill.py", "--arm", "format", "--pcs", k, "--seed", str(s)] + c["G22ARGS"], None, 0
+            for ini in ("same", "diff"): yield f"g24_text_conlang_{ini}_s{s}", ["absurd_text.py", "--arm", "conlang", "--init", ini, "--seed", str(s)] + c["G23ARGS"], None, 0
+        yield "g24_anti_probe", ["anti_probe.py", "--g22", "results", "--g23", "results", "--out", "results"], "@never", 1
     elif T == "G18":  # inference benchmark of every saved model: accuracy, latency, throughput, generation speed, memory
         yield "g18_infer_bench", ["infer_bench.py", "results"], "@never", 0
     elif T == "G20":  # the same experiment across modalities: text (LLM baseline) first, then image, video, audio, omni
