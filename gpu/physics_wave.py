@@ -99,6 +99,8 @@ def main():
             if acc >= 0.99:
                 hit = hit or s + 1
                 if s + 1 >= hit + 1000: break        # keep 1000 steps past the click so the settled geometry is recorded too
+    if not snaps:   # run shorter than one snapshot interval
+        with torch.no_grad(): acc = (net(A[te], B[te]).argmax(-1) == Y[te]).float().mean().item(); curve.append([s + 1, round(acc, 4)]); snaps.append(net.emb().detach().cpu().numpy().astype(np.float32))
     np.savez_compressed(os.path.join(od, "emb.npz"), E=np.stack(snaps), steps=np.array([c[0] for c in curve]), acc=np.array([c[1] for c in curve]))
     res = {"arm": a.arm, "pen": a.pen, "p": a.p, "seed": a.seed, "hit": hit, "final_test_acc": acc, "steps_run": s + 1, "sec": round(time.time() - t0, 1), "d": a.d, "kept_freqs": kept, "curve": curve}
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)

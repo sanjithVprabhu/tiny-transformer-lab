@@ -222,7 +222,7 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Size | colab: d 256, 4 layers; full: d 768, 6 layers, 12 heads; cpu: d 128, 2 layers |
 | Metric | steps to 95% / 99% exact answers on 20% held-out pairs |
 | Kill criterion | helix-init or helix-lock beats free on every seed; matching pretrained is the strong result |
-| CPU result (d 128, 2 layers) | see the table in docs/RESULTS or results/SUITE_SUMMARY.md: free 59% after 8000 steps; helix-init 95% at 500, 99% at 750 |
+| CPU result (d 128, 2 layers, 2 seeds) | free 59% / 60% after 8000 steps (never 95%); helix-init 95% at 500, 99% at 500-750 on both seeds; helix-lock 15% (one seed); collapse at 500 to 10 waves 70% / 75% (it kept only the slowest waves; the period-10 wave forms later: spectral bias); sphere 72% (one seed) |
 
 ### G18: inference benchmark (`infer_bench.py`)
 
