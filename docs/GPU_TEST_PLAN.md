@@ -232,26 +232,45 @@ Results land in `gpu/results/`, and `python analyze_suite.py` writes `results/SU
 | Note | rounded weights run through float kernels, so speed equals the float models'; packed size is what a shift / swap engine would load |
 | Output | results/INFERENCE.md, results/inference.json |
 
+### G19: geometry across model types (`multimodal_geometry.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Which shapes do trained models of every kind hold? Learned position tables (a line, a ring, a 2-D grid for images, time + space for video), token tables (a sphere?), and the gap between modalities in CLIP (image vs text) and CLAP (audio vs text) |
+| Models | gpt2 (LLM baseline first), ViT-B/16, DINOv2-small, CLIP ViT-B/32, TimeSformer, Whisper-tiny, CLAP; then G20's own trained models (results/g19_own) |
+| Measures | line / ring / grid fit of the distance pattern against 100 shuffled orders, share of power in the 10 strongest cosine waves, spread of distances from the centre, dimensions used |
+| Use | descriptive, downloads only |
+
+### G20: the same experiment across modalities (`modal_suite.py`)
+
+| Item | Setting |
+| --- | --- |
+| Question | Do the interventions that helped on arithmetic behave the same way for text (the LLM baseline, run first), images, video, audio and an omni model trained on image + video + audio together? |
+| Data | text: prose + code + maths bytes; image: CIFAR-10 (generated shapes offline); video: moving MNIST digits, 8 directions (generated blobs offline); audio: generated sounds (colab) or Speech Commands, 10 words (full); omni: image + video + audio in one model |
+| Arms | base; sphere (input tokens and positions on a sphere, nGPT-style); adaptive (position embeddings kept to the waves the model keeps using: adaptive collapse, 1-D / 2-D / 3-D cosine bases); pot (block weights power-of-two, shift-only) |
+| Size | cpu: d 64, 2 layers, 2000 steps; colab: d 128, 4 layers, 6000 steps; full: d 256, 6 layers, 20000 steps |
+| Metric | bits per byte (text) or test accuracy; steps to reach base's final value; position-embedding geometry (G19); speed and memory (G18) |
+| Kill criterion | an arm generalises across modalities if it reaches base's final value sooner on most seeds in at least 3 of the 5 modalities |
+
 ## 3. Running it
 
-### Run order for free Colab (most decision-changing first)
+### Run order for free Colab (large-language-model tests first, then the other modalities, then the rest)
 
 | Order | Notebook cell / command | What it decides | Approx. T4 time |
 | --- | --- | --- | --- |
-| 1 | `G2` | Does skill-aware data mixing still save steps at 100x the model size? (strongest result so far) | 3-5 h |
-| 1b | `G17 G16` | Do wave (helix) number embeddings rescue an LLM-style model like pre-trained ones, does collapse help, and do real LLMs show the sphere / helix / ring geometry? | 2-4 h |
-| 2 | `G9 G10` | Do cheap complex weights hold in a bigger transformer, and on real text against ternary real (the iFairy question)? | 6-9 h |
-| 3 | `G1` | Does mixing help on real text once the plateau-aware rule and a reference model are used? | 4-6 h |
-| 4 | `G4 G5 G6 G7 G8` | Complex-number results at GPU size (mostly confirmatory) | 5-8 h |
-| 4b | `G12 G13 G14` | Physics / wave constraints, digit-wave priors, embedding geometry | 3-5 h |
-| 5 | `G15 G11` | Collapse / width / phase grids and wave probes; loss-surface shape | 3-5 h |
-| last | `G18` | Inference benchmark of every saved model (accuracy, speed, memory) | 0.5 h |
-| 6 | `G3` | Merging skill fine-tunes of GPT-2 | 3-5 h |
+| 1 | `G17 G16` | LLM baseline: wave (helix) number embeddings vs pre-trained GPT-2 embeddings vs from scratch, adaptive collapse; geometry of real LLMs (GPT-2, Pythia over training, Qwen) | 2-4 h |
+| 2 | `G20 G19` | The same arms on text (first), image, video, audio and omni models; geometry of pretrained ViT, DINOv2, CLIP, TimeSformer, Whisper, CLAP | 5-8 h |
+| 3 | `G2` | Does skill-aware data mixing still save steps at 100x the model size? | 3-5 h |
+| 4 | `G9 G10` | Do cheap complex weights hold in a bigger transformer, and on real text? | 6-9 h |
+| 5 | `G1` | Does mixing help on real text? | 4-6 h |
+| 6 | `G4 G5 G6 G7 G8 G12 G13 G14` | Complex numbers, wave-physics rules, digit waves, embedding geometry | 8-12 h |
+| 7 | `G15 G11` | Collapse (fixed and adaptive), width, phase grids, wave probes; loss-surface shape | 3-5 h |
+| 8 | `G3 G18` | Merging GPT-2 skill models; inference benchmark of every saved model | 3.5-5.5 h |
 
-Stop rule: if 1 and 2 both fail their kill criteria, write up the results as they stand; 3-6 are then optional.
+Stop rule: if 1, 2 and 3 all fail their kill criteria, write up the results as they stand; the rest is optional.
 Not on the GPU list: hypotheses already refuted on CPU (backprop ingredients, loss shape, per-weight control, early click prediction, one-block extrapolation), where more compute would not change the answer.
 
-- **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one cell per session in the order above. Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 25-35 T4-hours, so six to nine sessions (Kaggle's 30 free hours a week covers it in about a week).
+- **Free Colab (one T4, 16 GB):** open `gpu/colab_suite.ipynb`, run one cell per session in the order above. Results go to Google Drive and finished runs are skipped, so a disconnect costs only the run in progress. T4s have no fast bf16, so the scripts run in fp32 there automatically. Rough total: 35-55 T4-hours, so nine to fourteen sessions (Kaggle's 30 free hours a week covers it in about two weeks).
 - **Kaggle (free, about 30 GPU-hours a week, 2x T4):** same commands; set `GPUS="0 1"` to use both GPUs for G1, G2 and G4.
 - **A home / gaming NVIDIA GPU (Windows or Linux):** follow [HOME_GPU_SETUP.md](HOME_GPU_SETUP.md): install, `python check_env.py`, then `python run_suite.py`. The profile is picked from the card's memory.
 - **A rented or lab GPU:** `bash run_suite.sh "G2 G9 G10 G1 G4 G5 G6 G7 G8 G11 G3" full`.

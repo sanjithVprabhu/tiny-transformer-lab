@@ -35,8 +35,8 @@ Activate the environment. Windows: `venv\Scripts\activate`. Linux: `source venv/
 
 | Card | Command |
 | --- | --- |
-| GTX 16-series, RTX 20 / 30 / 40 / 50-series | `pip install torch --index-url https://download.pytorch.org/whl/cu128` |
-| GTX 10-series (1060, 1070, 1080) | `pip install torch --index-url https://download.pytorch.org/whl/cu126` |
+| GTX 16-series, RTX 20 / 30 / 40 / 50-series | `pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128` |
+| GTX 10-series (1060, 1070, 1080) | `pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126` |
 
 Plain `pip install torch` on Windows gives a CPU-only build: always use the line above. RTX 50-series cards need the cu128 build.
 
@@ -84,8 +84,8 @@ Each test is independent (except that G9 and G5 share their float controls), so 
 
 | Friend | Command |
 | --- | --- |
-| 1 | `python run_suite.py G2` |
-| 2 | `python run_suite.py "G9 G10"` |
+| 1 | `python run_suite.py "G17 G16 G20 G19"` |
+| 2 | `python run_suite.py "G2 G9 G10"` |
 | 3 | `python run_suite.py G1` |
 | 4 | `python run_suite.py "G4 G5 G6 G7 G8 G11"` |
 | 5 (12 GB or more ideally) | `python run_suite.py G3` |

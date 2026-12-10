@@ -69,6 +69,8 @@ def smokes(prof):
         ("G13", "physics_tf.py", ["--arm", "ring", "--d", d5] + c["G13ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
         ("G15", "cheap_math.py", ["--arm", "C-conj-psk8", "--steps", "50"], 50),
         ("G17", "llm_numbers.py", ["--arm", "helix-lock"] + c["G17ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
+        ("G20 text", "modal_suite.py", ["--modality", "text", "--arm", "adaptive"] + c["G20ARGS"] + ["--steps", "30", "--eval_every", "30"], 30),
+        ("G20 omni", "modal_suite.py", ["--modality", "omni", "--arm", "pot"] + c["G20ARGS"] + ["--steps", "30", "--eval_every", "30", "--n_train", "512", "--n_test", "256", "--audio", "sounds"], 30),
         ("G1", "mix_text.py", ["--arm", "uniform", "--size", g1, "--steps", "30", "--eval_every", "30", "--name", "smoke"], 30),
     ] + ([
         ("G3", "merge_lm.py", ["--stage", "finetune", "--model", c["LM"], "--steps_single", "5", "--steps_all", "5", "--n_test", "5"] + c["G3ARGS"], 40),

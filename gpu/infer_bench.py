@@ -49,6 +49,8 @@ def load(run):
         if cfg.get("wq", "float") != "float": round_weights(m, cfg["wq"], cfg.get("wq_scope", "blocks"))
     elif kind == "llm_numbers":
         import llm_numbers as LN; m = LN.build(cfg)
+    elif kind == "modal":
+        import modal_suite as MS; m, _ = MS.build(cfg)
     else: return None, cfg
     sd = torch.load(os.path.join(run, "model.pt"), map_location="cpu")
     if kind == "llm_numbers" and cfg["arm"] == "collapse": m.collapsed = True
@@ -57,7 +59,7 @@ def load(run):
 @torch.no_grad()
 def export_and_check(m, cfg):
     """Materialise rounded weights (as an inference engine would store them) and check they are in the cheap set."""
-    wq = cfg.get("wq", "float"); n_cheap = n_all = 0; cheap_numel = 0
+    wq = cfg.get("wq", "pot" if cfg.get("arm") == "pot" else "float"); n_cheap = n_all = 0; cheap_numel = 0
     for mod in list(m.modules()):
         if not P.is_parametrized(mod): continue
         for name in list(mod.parametrizations.keys()):
@@ -74,7 +76,7 @@ def export_and_check(m, cfg):
 
 def sizes(m, cfg, cheap_numel):
     n = sum(p.numel() * (2 if p.is_complex() else 1) for p in m.parameters()); fp32 = n * 4 / 2 ** 20
-    wq = cfg.get("wq", "float")
+    wq = cfg.get("wq", "pot" if cfg.get("arm") == "pot" else "float")
     if wq == "float" or not cheap_numel: return n, fp32, fp32
     cx = cfg.get("arch", "").startswith("cplx"); bits = BITS.get(wq, 32); per = 1 if cx else 1   # complex sets: bits per complex number
     rest = n - cheap_numel * (2 if cx else 1)
@@ -95,12 +97,16 @@ def bench(run):
             x = torch.from_numpy(np.array(va[: 16 * (cfg["ctx"] + 1)], dtype=np.int64)).view(16, -1).to(D); lo = m(x[:, :-1], full=True).real if cfg["arch"].startswith("cplx") else m(x[:, :-1])
             r["bits_per_byte_prose"] = round(torch.nn.functional.cross_entropy(lo.float().reshape(-1, 256), x[:, 1:].reshape(-1)).item() / math.log(2), 4)
         prompt = torch.randint(0, 256, (1, 32), device=D); fwd = (lambda x: m(x, full=True)) if cfg["arch"].startswith("cplx") else (lambda x: m(x))
+    elif kind == "modal":   # accuracy as measured at the end of training; speed on inputs of the right shape
+        import modal_suite as MS; fin = json.load(open(os.path.join(run, "final.json"))); r["accuracy"] = fin["final"]
+        mod = "image" if cfg["modality"] == "omni" else cfg["modality"]; dim, grid = MS.INPUTS[mod]; n_tok = int(np.prod(grid))
+        prompt = torch.randint(0, 256, (1, n_tok), device=D) if dim == "bytes" else torch.randn(1, n_tok, dim, device=D); fwd = lambda x: m(x, mod)
     else:
         import llm_numbers as LN; _, _, Xte, yte = LN.data(cfg["seed"]); r["accuracy"] = LN.accuracy(m, Xte, yte, D); prompt = Xte[:1].to(D); fwd = lambda x: m(x)
     r["check_cheap"] = None if frac is None else round(frac, 4)
     r.update(params=n, fp32_mb=round(fp32, 3), packed_mb=round(packed, 3), latency_ms=round(timeit(lambda: fwd(prompt)) * 1e3, 3))
-    big = prompt.repeat(256, 1); r["throughput_per_s"] = round(256 / timeit(lambda: fwd(big), n=10), 1)
-    if kind != "llm_numbers":
+    big = prompt.repeat(256, *([1] * (prompt.dim() - 1))); r["throughput_per_s"] = round(256 / timeit(lambda: fwd(big), n=10), 1)
+    if kind not in ("llm_numbers", "modal"):
         ctx = cfg.get("ctx", 32) if kind == "text_cheap" else 32
         def gen():
             x = prompt

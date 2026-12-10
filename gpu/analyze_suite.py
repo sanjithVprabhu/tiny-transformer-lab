@@ -160,6 +160,30 @@ else:
         v = sorted(g13[k], key=lambda x: x["seed"]); out.append(f"| {k[0]} | {k[1]} | {[x['hit95'] for x in v]} | {[x['hit99'] for x in v]} |")
     out += ["", "Kill: ring, box or sphere is worth keeping if it reaches 95% sooner than free on most seeds. Geometry of all saved embeddings: results/GEOMETRY.md (G14).", ""]
 
+# ---------------- G20 ----------------
+g20 = {}
+for f in glob.glob(f"{R}/g20_*/final.json"):
+    x = load(f); g20.setdefault((x["modality"], x["arm"]), []).append(x)
+out += ["## G20: across modalities (text first: bits per byte, lower is better; others: test accuracy)", ""]
+if not g20: out += ["Not run yet.", ""]
+else:
+    def first_reach(curve, target, lower):
+        for st, ev in curve:
+            v = np.mean(list(ev.values()))
+            if (v <= target if lower else v >= target): return st
+        return None
+    out += ["| Modality | Arm | Data | Final per seed | Steps to reach base's final (per seed) |", "| --- | --- | --- | --- | --- |"]
+    for mod in ("text", "image", "video", "audio", "omni"):
+        base = g20.get((mod, "base"))
+        tgt = np.mean([np.mean(list(x["final"].values())) for x in base]) if base else None
+        for arm in ("base", "sphere", "adaptive", "pot"):
+            v = sorted(g20.get((mod, arm), []), key=lambda x: x["seed"])
+            if not v: continue
+            fin = [round(float(np.mean(list(x["final"].values()))), 3) for x in v]
+            reach = [first_reach(x["curve"], tgt, mod == "text") for x in v] if tgt is not None else []
+            out.append(f"| {mod} | {arm} | {v[0]['data']} | {fin} | {reach} |")
+    out += ["", "Read: the same arms on every modality. An arm generalises if it reaches base's final value sooner on most seeds in most modalities. Position-embedding geometry: results/g19_own/G19_MULTIMODAL_GEOMETRY.md; pretrained models: results/G19_MULTIMODAL_GEOMETRY.md.", ""]
+
 # ---------------- G15 ----------------
 g15c, g15w = {}, {}
 for f in glob.glob(f"{R}/g12_collapse*/final.json"):

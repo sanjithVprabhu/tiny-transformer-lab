@@ -1,4 +1,6 @@
-torch>=2.3   # install the CUDA build FIRST (docs/HOME_GPU_SETUP.md); pip then keeps it
+torch>=2.3   # install the GPU build FIRST, together with torchvision and torchaudio (docs/HOME_GPU_SETUP.md)
+torchvision  # G20 image / video data (CIFAR-10, MNIST)
+torchaudio   # G20 audio (Speech Commands, full profile)
 numpy
 datasets
 matplotlib

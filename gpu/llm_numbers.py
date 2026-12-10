@@ -11,6 +11,8 @@ helix: a line plus circles of period 2, 5, 10, 100 (Kantamneni & Tegmark 2025). 
   helix-init   start on a helix: [n/N, cos(2 pi n/T), sin(2 pi n/T) for T in 2, 5, 10, 100] times a random map; free afterwards
   helix-lock   stay on that helix: embedding = helix(n) @ W, only W is learned (the boundary condition imposed for good)
   collapse     free until --collapse_at, then kept to its K strongest waves along n (cosine basis: a line with free ends)
+  adaptive     free, but waves (cosine basis along n) that stay weak and stop growing are dropped one by one during
+               training (adaptive_band.py): the model picks its own band; still-growing waves are never dropped
   sphere       every embedding row normalised to length 1 times a learned scale (nGPT-style)
 Model: a small causal transformer (input and output embeddings tied, as in GPT-2). Metric: steps to 95% / 99% exact
 answers on held-out pairs. Saves model.pt + config.json for infer_bench.py, and the number embeddings for geometry.
@@ -39,7 +41,7 @@ class Tiny(nn.Module):
         if arm == "pretrained" and pre is not None:
             with torch.no_grad(): P = pre - pre.mean(0); s.E[:N] = (P @ torch.linalg.svd(P, full_matrices=False)[2][:d].T) if pre.shape[1] != d else pre; s.E[:N] *= 0.02 * math.sqrt(d) / s.E[:N].norm(dim=1).mean()
         if arm == "sphere": s.scale = nn.Parameter(torch.tensor(1.0))
-        if arm == "collapse":
+        if arm in ("collapse", "adaptive"):
             n = torch.arange(N, dtype=torch.float64); k = torch.arange(N, dtype=torch.float64)
             Bm = torch.cos(math.pi * (n[:, None] + 0.5) * k[None] / N); Bm = Bm / Bm.norm(dim=0, keepdim=True)   # orthonormal cosine basis (DCT-II)
             s.register_buffer("B", Bm.float()); s.c = nn.Parameter(torch.zeros(N, d)); s.register_buffer("mask", torch.zeros(N, 1))
@@ -80,28 +82,32 @@ def accuracy(model, X, y, dev, bs=4096):
     return ok / len(X)
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--arm", default="helix-lock", choices=["free", "pretrained", "helix-init", "helix-lock", "collapse", "sphere"])
+    ap = argparse.ArgumentParser(); ap.add_argument("--arm", default="helix-lock", choices=["free", "pretrained", "helix-init", "helix-lock", "collapse", "adaptive", "sphere"])
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--d", type=int, default=256); ap.add_argument("--layers", type=int, default=4); ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--steps", type=int, default=20000); ap.add_argument("--batch", type=int, default=512); ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
-    ap.add_argument("--collapse_at", type=int, default=500); ap.add_argument("--K", type=int, default=10); ap.add_argument("--eval_every", type=int, default=250); ap.add_argument("--out", default="results")
+    ap.add_argument("--collapse_at", type=int, default=500); ap.add_argument("--K", type=int, default=10); ap.add_argument("--cover", type=float, default=0.9); ap.add_argument("--patience", type=int, default=3); ap.add_argument("--warmup", type=int, default=200); ap.add_argument("--check", type=int, default=100); ap.add_argument("--eval_every", type=int, default=250); ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
-    name = f"g17_{a.arm}" + (str(a.collapse_at) if a.arm == "collapse" else "") + f"_d{a.d}_L{a.layers}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
+    name = f"g17_{a.arm}" + (str(a.collapse_at) if a.arm == "collapse" else f"-c{a.cover}p{a.patience}" if a.arm == "adaptive" else "") + f"_d{a.d}_L{a.layers}_s{a.seed}"; od = os.path.join(a.out, name); os.makedirs(od, exist_ok=True)
     if os.path.exists(os.path.join(od, "final.json")): print("done already:", od); return
-    cfg = {"kind": "llm_numbers", "arm": a.arm, "d": a.d, "layers": a.layers, "heads": a.heads, "seed": a.seed, "K": a.K}
+    cfg = {"kind": "llm_numbers", "arm": a.arm, "cover": a.cover, "patience": a.patience, "d": a.d, "layers": a.layers, "heads": a.heads, "seed": a.seed, "K": a.K}
     model = build(cfg, pretrained_rows() if a.arm == "pretrained" else None).to(dev); Xtr, ytr, Xte, yte = data(a.seed); g = torch.Generator().manual_seed(a.seed)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=a.wd); hit95 = hit99 = kept = None; curve = []; t0 = time.time()
+    if a.arm == "adaptive":
+        from adaptive_band import AdaptiveBand
+        band = AdaptiveBand(model.B, torch.arange(N, device=model.B.device), warmup=a.warmup, check=a.check, cover=a.cover, patience=a.patience)
     for s in range(a.steps):
         if a.arm == "collapse" and s == a.collapse_at: kept = model.collapse()
         i = torch.randint(0, len(Xtr), (a.batch,), generator=g); x, y = Xtr[i].to(dev), ytr[i].to(dev)
         for gr in opt.param_groups: gr["lr"] = a.lr * min(1, (s + 1) / 200)
         loss = F.cross_entropy(model(x)[:, -1], y); opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
+        if a.arm == "adaptive": band.step(model.E.data[:N], s + 1); band.project(model.E.data[:N])
         if (s + 1) % a.eval_every == 0:
             model.eval(); acc = accuracy(model, Xte, yte, dev); model.train(); curve.append([s + 1, round(acc, 4)])
             hit95 = hit95 or (s + 1 if acc >= 0.95 else None); hit99 = hit99 or (s + 1 if acc >= 0.99 else None)
             if hit99 and s + 1 >= hit99 + 1000: break
     torch.save(model.state_dict(), os.path.join(od, "model.pt")); json.dump(cfg, open(os.path.join(od, "config.json"), "w"))
     with torch.no_grad(): np.save(os.path.join(od, "num_emb.npy"), model.emb()[:N].cpu().numpy())
-    res = {**cfg, "hit95": hit95, "hit99": hit99, "final_test_acc": curve[-1][1], "steps_run": s + 1, "kept_waves": kept, "sec": round(time.time() - t0, 1), "curve": curve}
+    res = {**cfg, "hit95": hit95, "hit99": hit99, "final_test_acc": curve[-1][1], "steps_run": s + 1, "kept_waves": band.kept() if a.arm == "adaptive" else kept, "band_log": band.log if a.arm == "adaptive" else None, "sec": round(time.time() - t0, 1), "curve": curve}
     json.dump(res, open(os.path.join(od, "final.json"), "w"), indent=1); print({k: v for k, v in res.items() if k != "curve"}, flush=True)
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ Several GPUs: --gpus 0,1 spreads runs across them.
 """
 import argparse, os, subprocess, sys, time
 
-TESTS_DEFAULT = ["G2", "G17", "G16", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
+TESTS_DEFAULT = ["G17", "G16", "G20", "G19", "G2", "G9", "G10", "G1", "G4", "G5", "G6", "G7", "G8", "G12", "G13", "G15", "G14", "G11", "G3", "G18"]
 PY = sys.executable
 
 def gpu_memory_gb():
@@ -36,17 +36,17 @@ def profile_settings(p):
                     G5ARCH="real-gelu real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=384,
                     G9TASKS="modadd clock weekday plain".split(), G9ALL="potri fairy pot4".split(),
                     G10ARGS="--d 384 --layers 6 --ctx 256 --steps 20000".split(), G11ARGS="--d 256 --layers 4 --steps 6000".split(),
-                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "768", "--layers", "6", "--heads", "12"], G3=True)
+                    G3ARGS=["--delta_dtype", "fp16"], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "768", "--layers", "6", "--heads", "12"], G20ARGS="--d 256 --layers 6 --steps 20000 --n_train 50000 --n_test 5000 --audio speechcommands".split(), G3=True)
     s = dict(SEEDS=[0, 1, 2], G2SIZE="small", G1SIZE="small", G1STEPS=5000, G4TASKS="modadd clock plain".split(), G4FFN="gelu bilinear cglu".split(),
              LM="gpt2", G5TASKS="modadd weekday plain".split(), G5ARCH="real-swiglu cplx-rope-cmul cplx-phase-cmul cplx-rope-split".split(), G5D=256,
              G9TASKS="modadd plain".split(), G9ALL=["potri"], G10ARGS="--d 256 --layers 4 --ctx 128 --steps 5000".split(),
-             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "256", "--layers", "4"], G3=True)
+             G11ARGS="--d 128 --layers 2 --steps 4000".split(), G3ARGS=[], G4ARGS=[], G5ARGS=[], G13ARGS=["--layers", "4", "--steps", "20000"], G17ARGS=["--d", "256", "--layers", "4"], G20ARGS="--d 128 --layers 4 --steps 6000 --n_train 20000 --n_test 2000".split(), G3=True)
     if p == "small": s["G3ARGS"] = ["--delta_dtype", "fp16", "--batch", "16"]
     if p == "cpu":   # no GPU: the sizes the original CPU experiments used (hours, not days); G3 (GPT-2) is left out
         s.update(G2SIZE="tiny", G1SIZE="tiny", G1STEPS=2000, G4TASKS="modadd plain".split(), G4ARGS="--d 64 --layers 2 --steps 6000".split(),
                  G5TASKS="modadd plain".split(), G5ARCH="real-swiglu cplx-rope-cmul".split(), G5D=64, G5ARGS="--layers 2 --steps 6000 --eval_every 250".split(),
                  G9TASKS="modadd plain".split(), G10ARGS="--d 64 --layers 2 --ctx 64 --batch 32 --steps 2000".split(),
-                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G13ARGS="--layers 2 --steps 6000".split(), G17ARGS="--d 128 --layers 2 --steps 8000".split(), G3=False)
+                 G11ARGS="--d 64 --layers 2 --steps 3000 --power_iters 10 --hutch 4".split(), G13ARGS="--layers 2 --steps 6000".split(), G17ARGS="--d 128 --layers 2 --steps 8000".split(), G20ARGS="--d 64 --layers 2 --steps 2000 --n_train 5000 --n_test 1000".split(), G3=False)
     return s
 
 def jobs_for(T, c):
@@ -147,6 +147,15 @@ def jobs_for(T, c):
                 yield f"g17_{ar}_s{s}", ["llm_numbers.py", "--arm", ar, "--seed", str(s)] + c["G17ARGS"], None, 0
     elif T == "G18":  # inference benchmark of every saved model: accuracy, latency, throughput, generation speed, memory
         yield "g18_infer_bench", ["infer_bench.py", "results"], "@never", 0
+    elif T == "G20":  # the same experiment across modalities: text (LLM baseline) first, then image, video, audio, omni
+        yield "data", ["prepare_data.py"], "@data", -1
+        for mod in ("text", "image", "video", "audio", "omni"):
+            for s in S:
+                for ar in ("base", "sphere", "adaptive", "pot"):
+                    yield f"g20_{mod}_{ar}_s{s}", ["modal_suite.py", "--modality", mod, "--arm", ar, "--seed", str(s)] + c["G20ARGS"], None, 0 if mod == "text" else 1   # the text (LLM) baseline runs first
+    elif T == "G19":  # geometry of pretrained models of every kind (LLM baseline gpt2 first), then of G20's own models
+        yield "g19_pretrained", ["multimodal_geometry.py", "--out", "results"], "@never", 0
+        yield "g19_own", ["-c", "import glob, subprocess, sys; f = sorted(glob.glob('results/g20_*/pos_*.npy')); f and subprocess.call([sys.executable, 'multimodal_geometry.py', '--npy', *f, '--out', 'results/g19_own'])"], "@never", 1
     elif T == "G3":   # stages depend on each other: each its own group, one at a time
         if not c["G3"]: print("G3 (GPT-2 merging) is left out without a GPU: a 124M-parameter model is too slow on a CPU."); return
         lm = c["LM"]; g = 0
@@ -189,6 +198,13 @@ def prefetch(c):
     if c["G3"]:
         print(f"GPT-2 weights ({c['LM']}) for G3 and G17 ...", flush=True)
         subprocess.call([PY, "-c", f"from transformers import GPT2LMHeadModel, GPT2TokenizerFast; GPT2LMHeadModel.from_pretrained('{c['LM']}'); GPT2LMHeadModel.from_pretrained('gpt2'); GPT2TokenizerFast.from_pretrained('gpt2'); print('ok')"])
+    print("Datasets for G20 (CIFAR-10, MNIST" + (", Speech Commands" if c["G3"] and "speechcommands" in c["G20ARGS"] else "") + ") ...", flush=True)
+    subprocess.call([PY, "-c", "import torchvision; torchvision.datasets.CIFAR10('data/vision', download=True); torchvision.datasets.MNIST('data/vision', download=True); print('ok')"])
+    if "speechcommands" in c["G20ARGS"]: subprocess.call([PY, "-c", "import torchaudio; torchaudio.datasets.SPEECHCOMMANDS('data/audio', download=True); print('ok')"])
+    print("Pretrained models for G19 (vision, video, audio, multimodal geometry) ...", flush=True)
+    subprocess.call([PY, "-c", "from transformers import AutoModel, AutoProcessor\n"
+                     "for m in ['google/vit-base-patch16-224', 'facebook/dinov2-small', 'openai/clip-vit-base-patch32', 'facebook/timesformer-base-finetuned-k400', 'openai/whisper-tiny', 'laion/clap-htsat-unfused']:\n"
+                     "    AutoModel.from_pretrained(m)\n    try: AutoProcessor.from_pretrained(m)\n    except Exception: pass\n    print('ok', m)"])
     print("Pretrained models for G16 (embedding geometry) ...", flush=True)
     subprocess.call([PY, "-c", "from transformers import AutoTokenizer, AutoModelForCausalLM\n"
                      "for m, r in [('gpt2', None), ('gpt2-medium', None), ('EleutherAI/pythia-160m', None), ('Qwen/Qwen2.5-0.5B', None)] + [('EleutherAI/pythia-160m', s) for s in ('step1000', 'step8000', 'step32000', 'step143000')]:\n"
@@ -226,7 +242,7 @@ def main():
     tests = a.tests.replace(",", " ").split(); failed = []
     for T in tests:
         jobs = list(jobs_for(T, c))
-        if a.offline: jobs = [(n, argv + ["--local"] if n == "data" else argv, d, g) for n, argv, d, g in jobs]
+        if a.offline: jobs = [(n, argv + ["--local"] if n == "data" else argv + ["--offline"] if argv[0] == "modal_suite.py" else argv, d, g) for n, argv, d, g in jobs]
         if a.list:
             for n, argv, d, g in jobs: print(T, g, n, " ".join(argv))
             continue
