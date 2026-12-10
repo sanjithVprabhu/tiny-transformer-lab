@@ -159,11 +159,11 @@ def _():
     if not M: return None, "not run"
     n = [sum(r["output_r2"] >= 0.5 for r in v) for v in M.values()]
     return all(x >= 3 for x in n), f"readable modes per parent: {n} of 16"
-@pred("P18", "G25", "Removing the parent's 8 most clock-like modes hurts the student more than removing 8 random modes, on most seeds (the clocks carry the skill)", 0.65)
+@pred("P18", "G25", "Removing the parent's 8 most clock-like modes hurts the student more than removing 8 non-clock modes OF THE SAME SIZES, on most seeds (the clocks carry the skill, not just the big modes)", 0.60)
 def _():
-    pe, ra = g22("junk_same_pc64_dropperiodic8"), g22("junk_same_pc64_droprandom8"); s = sorted(set(pe) & set(ra))
+    pe, ra = g22("junk_same_pc64_dropperiodic8"), g22("junk_same_pc64_dropmatched8"); s = sorted(set(pe) & set(ra))
     w = sum(pe[i]["final"] < ra[i]["final"] for i in s)
-    return (w > len(s) / 2 if s else None), f"drop clocks {[pe[i]['final'] for i in s]} vs drop random {[ra[i]['final'] for i in s]}"
+    return (w > len(s) / 2 if s else None), f"drop clocks {[pe[i]['final'] for i in s]} vs drop size-matched non-clocks {[ra[i]['final'] for i in s]}"
 
 def main():
     rows, tally = [], {True: [], False: [], None: []}

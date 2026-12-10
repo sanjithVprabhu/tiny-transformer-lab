@@ -51,7 +51,7 @@ def main():
     ap.add_argument("--d", type=int, default=128); ap.add_argument("--layers", type=int, default=2); ap.add_argument("--steps", type=int, default=1500)
     ap.add_argument("--batch", type=int, default=512); ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--parent_steps", type=int, default=0, help="parent training steps (0 = 1500 strong / 3000 weak)")
     ap.add_argument("--T", type=float, default=1.0); ap.add_argument("--pcs", type=int, default=0, help="G24 anti-training: copy only the top-K principal 'noise modes' of the parent's answers (0 = all)");
-    ap.add_argument("--pc_drop", default="", help="G25 causal test, with --pcs: remove N of the kept modes, 'periodic:N' = the N most period-2/5/10 ones (the parent's clocks), 'random:N' = N random ones (control)")
+    ap.add_argument("--pc_drop", default="", help="G25 causal test, with --pcs: remove N of the kept modes, 'periodic:N' = the N most period-2/5/10 ones (the parent's clocks), 'random:N' = N random ones, 'matched:N' = N non-clock modes of the same sizes as the clock ones (the fair control)")
     ap.add_argument("--student", default="free", choices=["free", "tuner"], help="tuner = frozen random Fourier features (the G21 winner) + free table"); ap.add_argument("--out", default="results")
     a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"
     od = os.path.join(a.out, f"g22_{a.parent}_{a.arm}_{a.init}" + ("" if a.student == "free" else "_" + a.student) + (f"_T{a.T:g}" if a.T != 1 else "") + (f"_pc{a.pcs}" if a.pcs else "") + (f"_drop{a.pc_drop.replace(':', '')}" if a.pc_drop else "") + (f"_n{a.steps}" if a.steps != 1500 else "") + f"_s{a.seed}"); os.makedirs(od, exist_ok=True)
@@ -74,7 +74,12 @@ def main():
             if a.pc_drop:
                 from mode_interp import periodic_score
                 kind, n = a.pc_drop.split(":"); n = int(n)
-                if kind == "periodic": drop = sorted(keep, key=lambda i: -periodic_score(Vh[i].cpu().numpy()))[:n]
+                per = sorted(keep, key=lambda i: -periodic_score(Vh[i].cpu().numpy()))[:n]
+                if kind == "periodic": drop = per
+                elif kind == "matched":   # control with the SAME sizes: for each clock mode, the non-clock mode closest to it in variance
+                    rest, drop = [i for i in keep if i not in per], []
+                    for i in per:
+                        j = min((r for r in rest if r not in drop), key=lambda r: abs(float(S[r] ** 2 - S[i] ** 2))); drop.append(j)
                 else: drop = sorted(np.random.default_rng(a.seed + 5).choice(keep, n, replace=False).tolist())
                 keep = [i for i in keep if i not in drop]; dropped = drop
             U = Vh[keep].T; pc_var = round(float((S[keep] ** 2).sum() / (S ** 2).sum()), 4)

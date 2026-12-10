@@ -196,7 +196,7 @@ def jobs_for(T, c):
             yield f"g24_num_junk_pc64_s{s}", ["absurd_distill.py", "--arm", "junk", "--pcs", "64", "--seed", str(s)] + c["G22ARGS"], None, 0
         yield "g25_mode_interp", ["mode_interp.py", "--results", "results"], "@never", 1
         for s in S:
-            for drop in ("periodic:4", "random:4", "periodic:8", "random:8"):
+            for drop in ("periodic:4", "random:4", "matched:4", "periodic:8", "random:8", "matched:8"):
                 yield f"g25_drop_{drop.replace(':', '')}_s{s}", ["absurd_distill.py", "--arm", "junk", "--pcs", "64", "--pc_drop", drop, "--seed", str(s)] + c["G22ARGS"], None, 2
     elif T == "G24":  # anti-training: the shape of a model's wrongness; copy only its top-K "noise modes"; a made-up language (run after G22, G23)
         for s in S:
