@@ -1,0 +1,10 @@
+growing-depth ternary, prose -> code -> maths (bits per byte, lower is better; mean over seeds)
+arm                prose    code   maths    mean  forget   compute  seeds
+joint             2.1160  1.7669  2.0583  1.9805  0.0000    42.47G  2
+seq               3.3832  6.2716  1.8957  3.8502  2.9832    42.47G  2
+seq-replay        2.3400  2.0068  1.8960  2.0809  0.3235    42.47G  2
+grow-all          3.4567  6.0678  1.9484  3.8243  2.8774    28.31G  2
+grow-freeze       3.1106  4.7734  2.0816  3.3218  2.0107    14.16G  2
+grow-replay       2.2666  1.9228  2.0940  2.0945  0.1515    14.16G  2
+grow-replay-isq   2.3743  1.8817  2.0465  2.1009  0.1197    14.16G  2
+forget = mean rise above each earlier domain's best (prose, code); compute = trainable block weights x steps

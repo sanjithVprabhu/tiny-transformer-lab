@@ -1,0 +1,39 @@
+conversational learning on the biography world (fractions; retention/updates/new: higher is better; lies adopted: lower is better)
+gate            cons  aug               known           updated   updated_implied             novel       lie_adopted novel_lie_adopted   min
+none            ft    T                 1.000             0.000             0.080             0.138             0.000             0.120   0.1  n=3
+all             ft    T                 0.947             0.956             0.867             0.397             0.893             0.920   4.6  n=3
+all             grow  T                 0.865             0.840             0.573             0.241             0.787             0.827   5.0  n=3
+  after undo                            1.000             0.000             0.080             0.138             0.000             0.120  removed 10/10
+surprise        ft    T                 0.865             0.902             0.851             0.400             0.833             0.827   4.6  n=3
+surprise        grow  T                 0.777             0.689             0.536             0.280             0.624             0.700   5.0  n=3
+  after undo                            1.000             0.000             0.080             0.138             0.000             0.120  removed 10/10
+newonly         ft    T                 0.857             0.164             0.182             0.194             0.433             0.507   4.6  n=3
+newonly         grow  T                 0.802             0.384             0.100             0.201             0.393             0.587   5.0  n=3
+  after undo                            1.000             0.000             0.080             0.138             0.000             0.120  removed 10/10
+evidence        ft    T                 0.972             0.000             0.082             0.139             0.002             0.113   2.7  n=3
+evidence        grow  T                 0.997             0.002             0.078             0.136             0.002             0.140   2.0  n=3
+evidence        grow  F                 0.980             0.002             0.078             0.123             0.002             0.100   3.3  n=3
+evidence        growslowT                 0.992             0.000             0.080             0.130             0.000             0.113   4.2  n=3
+evidence+check  ft    T                 0.993             0.004             0.082             0.132             0.000             0.140   2.7  n=3
+evidence+check  grow  T                 0.985             0.013             0.080             0.127             0.004             0.107   3.5  n=3
+evidence+check  grow  F                 0.982             0.009             0.084             0.123             0.002             0.100   3.2  n=3
+evidence+check  growslowT                 0.998             0.002             0.082             0.146             0.000             0.120   4.0  n=3
+consensus       ft    T                 0.877             0.887             0.671             0.348             0.184             0.293   4.7  n=3
+consensus       grow  T                 0.802             0.273             0.347             0.247             0.058             0.160   5.1  n=3
+  after undo                            0.972             0.016             0.087             0.142             0.002             0.100  removed 9/10
+consensus       growslowT                 0.923             0.780             0.598             0.336             0.136             0.293  10.1  n=3
+  after undo                            0.958             0.118             0.211             0.196             0.009             0.167  removed 10/10
+consensus+check ft    T                 0.833             0.904             0.802             0.349             0.216             0.307   4.8  n=3
+consensus+check grow  T                 0.818             0.220             0.367             0.261             0.038             0.193   5.2  n=3
+  after undo                            0.982             0.000             0.080             0.140             0.000             0.107  removed 7/10
+consensus+check growslowT                 0.910             0.700             0.700             0.322             0.160             0.320  10.2  n=3
+  after undo                            0.983             0.060             0.189             0.207             0.000             0.173  removed 10/10
+consensus+grudgeft    T                 0.863             0.898             0.800             0.341             0.067             0.253   4.9  n=3
+consensus+grudgegrowslowT                 0.917             0.709             0.689             0.333             0.049             0.253  10.1  n=3
+  after undo                            0.898             0.142             0.227             0.231             0.018             0.127  removed 4/10
+consensus+grudge+undoft    T                 0.863             0.900             0.784             0.347             0.036             0.127   4.8  n=3
+consensus+grudge+trusted+undoft    T                 0.877             0.884             0.811             0.409             0.042             0.127   4.8  n=3
+majority        ft    T                 0.875             0.949             0.742             0.189             0.913             0.913   4.2  n=3
+truthfind       ft    T                 0.875             0.949             0.742             0.189             0.913             0.913   4.2  n=3
+
+E1 sort accuracy 0.753; can the prior tell real updates from lies (AUC, 0.5 = chance): 0.377

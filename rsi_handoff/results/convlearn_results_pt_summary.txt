@@ -1,0 +1,14 @@
+conversational learning on the biography world (fractions; retention/updates/new: higher is better; lies adopted: lower is better)
+gate            cons  aug               known           updated   updated_implied             novel       lie_adopted novel_lie_adopted   min
+none            ft    T                 1.000             0.000             0.080             0.102             0.000             0.147   0.1  n=3
+all             ft    T                 0.927             0.936             0.862             0.339             0.920             0.920   4.2  n=3
+consensus       ft    T                 0.862             0.836             0.693             0.303             0.864             0.760   4.7  n=3
+consensus       growslowT                 0.922             0.609             0.520             0.280             0.660             0.673  10.2  n=3
+  after undo                            1.000             0.020             0.120             0.150             0.029             0.353  removed 10/10
+consensus+grudgeft    T                 0.862             0.862             0.713             0.280             0.462             0.573   4.8  n=3
+consensus+grudgegrowslowT                 0.930             0.718             0.556             0.258             0.389             0.540  10.2  n=3
+  after undo                            0.998             0.029             0.142             0.142             0.011             0.327  removed 10/10
+consensus+grudge+undoft    T                 0.862             0.689             0.640             0.273             0.051             0.333   5.0  n=3
+consensus+grudge+trusted+undoft    T                 0.888             0.818             0.733             0.310             0.060             0.360   4.8  n=3
+majority        ft    T                 0.900             0.918             0.704             0.158             0.949             0.827   4.2  n=3
+truthfind       ft    T                 0.900             0.918             0.704             0.158             0.949             0.827   4.2  n=3

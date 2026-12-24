@@ -1,0 +1,631 @@
+﻿# GPU suite summary
+
+## G2: data mixing on seven skills
+
+**clean** (steps until all 7 skills >= 90%; a run that never got there counts as 4400)
+
+| Arm | Per seed | Mean | vs uniform |
+| --- | --- | --- | --- |
+| gated | [2800, 2800, 3300] | 2967 | +0% fewer, p = 1.000 |
+| hedge | [3900, 3900, 3000] | 3600 | -21% fewer, p = 0.269 |
+| hybrid | [1700, 2200, 1900] | 1933 | +35% fewer, p = 0.042 |
+| loss | [2200, 2700, 3100] | 2667 | +10% fewer, p = 0.272 |
+| plateau | [2700, 2900, 2100] | 2567 | +13% fewer, p = 0.383 |
+| uniform | [2900, 2800, 3200] | 2967 |  |
+
+**noise** (steps until all 7 skills >= 90%; a run that never got there counts as 4400)
+
+| Arm | Per seed | Mean | vs uniform |
+| --- | --- | --- | --- |
+| gated | [2100, 3500, 3400] | 3000 | -10% fewer, p = 0.582 |
+| hybrid | [4300, 4000, 3800] | 4033 | -48% fewer, p = 0.039 |
+| plateau | [3600, 4400, 3700] | 3900 | -43% fewer, p = 0.071 |
+| uniform | [2600, 2600, 3000] | 2733 |  |
+
+Kill criterion (hybrid >= 15% fewer steps than uniform on most seeds): 3/3 seeds -> **HOLDS**
+
+## G4: complex multiplication on cyclic tasks
+
+| Task | Weight decay | FFN | Steps to target per seed | Median |
+| --- | --- | --- | --- | --- |
+| clock | 0.1 | gelu | [2500, 1250, 1750] | 1750 |
+| clock | 0.1 | bilinear | [2000, 1250, 1000] | 1250 |
+| clock | 0.1 | cglu | [1000, 1250, 1250] | 1250 |
+| modadd | 0.1 | gelu | [1500, 7250, 1500] | 1500 |
+| modadd | 0.1 | bilinear | [1500, 1750, 750] | 1500 |
+| modadd | 0.1 | cglu | [2000, 1250, 2500] | 2000 |
+| modadd | 1.0 | gelu | [3500] | 3500 |
+| modadd | 1.0 | bilinear | [2000] | 2000 |
+| modadd | 1.0 | cglu | [1250] | 1250 |
+| plain | 0.1 | gelu | [2250, 1250, 1500] | 1500 |
+| plain | 0.1 | bilinear | [1500, 1000, 1250] | 1250 |
+| plain | 0.1 | cglu | [1000, 1000, 1000] | 1000 |
+
+Kill criterion: complex (cglu) reaches the target in <= 0.67x the steps of gelu on modadd or clock, and not on plain (control).
+
+## G5: fully complex transformer vs parameter-matched real
+
+| Task | Width (real baseline) | Architecture | Real params | Steps to target per seed | Median steps | Median seconds |
+| --- | --- | --- | --- | --- | --- | --- |
+| modadd | 256 | real-swiglu | 3,287,552 | [1500, 1250, 2250] | 1500 | 20 |
+| modadd | 256 | real-swiglu-outpen0.1 | 3,287,552 | [2250, 3500, 1250] | 2250 | 81 |
+| modadd | 256 | real-swiglu-wqpot | 3,287,552 | [1500, 2000, 1000] | 1500 | 26 |
+| modadd | 256 | real-swiglu-wqpot-blk | 3,287,552 | [1750, 2500, 1500] | 1750 | 28 |
+| modadd | 256 | real-swiglu-wqtern-blk | 3,287,552 | [1500, 2750, 1250] | 1500 | 25 |
+| modadd | 256 | cplx-phase-cmul | 3,199,152 | [2000, 1500, 1500] | 1500 | 101 |
+| modadd | 256 | cplx-rope-cmul | 3,154,096 | [1250, 1250, 1250] | 1250 | 37 |
+| modadd | 256 | cplx-rope-cmul-conj | 3,154,097 | [3000, 2250, 1500] | 2250 | 135 |
+| modadd | 256 | cplx-rope-cmul-conj-dfour0.001-outpen0.1 | 3,157,617 | [2500, 2750, 2000] | 2500 | 160 |
+| modadd | 256 | cplx-rope-cmul-conj-outpen0.1 | 3,154,097 | [1750, 1500, 1750] | 1750 | 106 |
+| modadd | 256 | cplx-rope-cmul-impen1.0 | 3,154,096 | [750, 750, 750] | 750 | 46 |
+| modadd | 256 | cplx-rope-cmul-outpen0.1 | 3,154,096 | [500, 1000, 1000] | 1000 | 61 |
+| modadd | 256 | cplx-rope-cmul-wqfairy2-blk | 3,154,096 | [1000, 1000, 750] | 1000 | 31 |
+| modadd | 256 | cplx-rope-cmul-wqpotri | 3,154,096 | [1250, 2000, 750] | 1250 | 42 |
+| modadd | 256 | cplx-rope-cmul-wqpotri-blk | 3,154,096 | [1000, 1000, 1000] | 1000 | 33 |
+| modadd | 256 | cplx-rope-split | 3,155,504 | [1500, 1750, 1750] | 1750 | 114 |
+| plain | 256 | real-swiglu | 3,287,552 | [1500, 750, 750] | 750 | 11 |
+| plain | 256 | real-swiglu-outpen0.1 | 3,287,552 | [2250, 1250, 1250] | 1250 | 62 |
+| plain | 256 | real-swiglu-wqpot | 3,287,552 | [1500, 1000, 1500] | 1500 | 28 |
+| plain | 256 | real-swiglu-wqpot-blk | 3,287,552 | [1750, 1750, 1250] | 1750 | 31 |
+| plain | 256 | real-swiglu-wqtern-blk | 3,287,552 | [3000, 1250, 1250] | 1250 | 22 |
+| plain | 256 | cplx-phase-cmul | 3,199,152 | [500, 500, 750] | 500 | 36 |
+| plain | 256 | cplx-rope-cmul | 3,154,096 | [1000, 750, 1250] | 1000 | 31 |
+| plain | 256 | cplx-rope-cmul-conj | 3,154,097 | [1750, 750, 1250] | 1250 | 126 |
+| plain | 256 | cplx-rope-cmul-conj-dfour0.001-outpen0.1 | 3,157,617 | [1250, 1000, 2250] | 1250 | 156 |
+| plain | 256 | cplx-rope-cmul-conj-outpen0.1 | 3,154,097 | [1250, 750, 1250] | 1250 | 116 |
+| plain | 256 | cplx-rope-cmul-impen1.0 | 3,154,096 | [1750, 2750, 500] | 1750 | 218 |
+| plain | 256 | cplx-rope-cmul-outpen0.1 | 3,154,096 | [750, 1250, 750] | 750 | 93 |
+| plain | 256 | cplx-rope-cmul-wqfairy2-blk | 3,154,096 | [1500, 1250, 1000] | 1250 | 41 |
+| plain | 256 | cplx-rope-cmul-wqpotri | 3,154,096 | [1250, 1250, 1250] | 1250 | 44 |
+| plain | 256 | cplx-rope-cmul-wqpotri-blk | 3,154,096 | [1000, 1750, 500] | 1000 | 35 |
+| plain | 256 | cplx-rope-split | 3,155,504 | [1500, 750, 750] | 750 | 54 |
+| weekday | 256 | real-swiglu | 3,287,552 | [19000, 'none (0.94)', 17750] | 19000 | 681 |
+| weekday | 256 | real-swiglu-outpen0.1 | 3,287,552 | ['none (0.90)', 'none (0.90)', 'none (0.96)'] | 20000 | 1103 |
+| weekday | 256 | cplx-phase-cmul | 3,199,152 | ['none (0.88)', 'none (0.97)', 14250] | 20000 | 1461 |
+| weekday | 256 | cplx-rope-cmul | 3,154,096 | [19000, 10000, 10750] | 10750 | 762 |
+| weekday | 256 | cplx-rope-cmul-conj | 3,154,097 | [15000, 'none (0.62)', 15500] | 15500 | 2594 |
+| weekday | 256 | cplx-rope-cmul-conj-dfour0.001-outpen0.1 | 3,157,617 | [17250, 20000, 'none (0.99)'] | 20000 | 1476 |
+| weekday | 256 | cplx-rope-cmul-conj-outpen0.1 | 3,154,097 | [19500, 15750, 15750] | 15750 | 969 |
+| weekday | 256 | cplx-rope-cmul-impen1.0 | 3,154,096 | ['none (0.42)', 'none (0.98)', 20000] | 20000 | 1840 |
+| weekday | 256 | cplx-rope-cmul-outpen0.1 | 3,154,096 | ['none (0.83)', 7500, 12000] | 12000 | 1295 |
+| weekday | 256 | cplx-rope-split | 3,155,504 | ['none (0.24)', 'none (0.20)', 'none (0.76)'] | 20000 | 1421 |
+
+Kill criterion: the best complex model needs <= 0.67x the steps of real-swiglu on the cyclic tasks (modadd, clock, weekday) and <= 1.25x on plain addition.
+G9 rows (-wq...): weights rounded to cheap sets. Kill: a rounded complex model is worth keeping if it reaches the target within 1.5x the steps of cplx-rope-cmul on most seeds, and on plain addition within 1.5x of real-swiglu.
+
+## G6: parametrising the complex embedding
+
+| Parametrisation, readout and penalty | Steps to 99% per seed | Median | Magnitude spread (cv) | Share of near-zero magnitudes |
+| --- | --- | --- | --- | --- |
+| cart | [1800, 2000, 1700, 1600, 1500] | 1700 | 0.28 | 0.002 |
+| cart, re_magpen 0.1 | [600, 600, 600, 600, 600] | 600 | 0.40 | 0.005 |
+| cart, re_magpen 1.0 | [400, 400, 400, 400, 400] | 400 | 0.41 | 0.005 |
+| cart, re_pen 1.0 | [600, 600, 500, 500, 600] | 600 | 0.41 | 0.006 |
+| phase | [3500, 4700, 3400, 3200, 3200] | 3400 | 0.00 | 0.000 |
+| polar | [1700, 2000, 1600, 1900, 2100] | 1900 | 0.48 | 0.038 |
+| real | [5600, 3700, 3500, 3500, 3400] | 3500 | 0.47 | 0.036 |
+| real, re_magpen 0.1 | [800, 800, 800, 800, 900] | 800 | 0.55 | 0.047 |
+| real, re_magpen 1.0 | [600, 600, 600, 600, 600] | 600 | 0.57 | 0.048 |
+| unit | [1100, 1300, 1000, 1200, 1700] | 1200 | 0.22 | 0.004 |
+| unit, re_pen 1.0 | [600, 600, 800, 500, 500] | 600 | 0.47 | 0.036 |
+
+## G7: conditions from complex numbers (conjugate tying, half-spectrum, phase-only weights)
+
+| p | Output penalty | Arm | Real params | Steps to 99% per seed | Median |
+| --- | --- | --- | --- | --- | --- |
+| 59 | 0.0 | C | 32,130 | [1800, 2000, 1700, 1600, 1500] | 1700 |
+| 59 | 0.0 | C-conj | 29,610 | [700, 1200, 800, 800, 800] | 800 |
+| 59 | 0.0 | C-phaseW | 24,030 | [3600, 5700, 5000, 7200, 4000] | 5000 |
+| 59 | 0.0 | C-same | 29,610 | [1700, 2300, 1800, 2100, 1900] | 1900 |
+| 59 | 0.0 | R | 27,712 | [5600, 3700, 3500, 3500, 3400] | 3500 |
+| 59 | 0.0 | R-four | 27,776 | [12100, 13200, 11300, 19000, 14600] | 13200 |
+| 59 | 0.0 | R-four-L1 | 27,776 | [1100, 1100, 1100, 1300, 1100] | 1100 |
+| 59 | 0.0 | R-tied | 28,352 | [2100, 1400, 1500, 1400, 1200] | 1400 |
+| 59 | 0.1 | C | 32,130 | [600, 700, 700, 600, 700] | 700 |
+| 59 | 0.1 | C-conj | 29,610 | [500, 500, 500, 600, 500] | 500 |
+| 59 | 0.1 | C-phaseW | 24,030 | [1800, 1700, 1700, 1900, 1900] | 1800 |
+| 59 | 0.1 | C-same | 29,610 | [700, 700, 800, 700, 800] | 700 |
+| 59 | 0.1 | R | 27,712 | [800, 800, 800, 800, 900] | 800 |
+| 59 | 0.1 | R-four | 27,776 | [700, 700, 700, 800, 700] | 700 |
+| 59 | 0.1 | R-four-L1 | 27,776 | [700, 700, 700, 800, 800] | 700 |
+| 59 | 0.1 | R-tied | 28,352 | [700, 800, 800, 700, 800] | 800 |
+| 97 | 0.0 | C | 42,390 | [1200, 1500, 1300, 1700, 1200] | 1300 |
+| 97 | 0.0 | C-conj | 33,030 | [700, 600, 600, 500, 600] | 600 |
+| 97 | 0.0 | C-phaseW | 34,290 | [1800, 3300, 2300, 1800, 2000] | 2000 |
+| 97 | 0.0 | C-same | 33,030 | [1200, 1100, 900, 800, 800] | 900 |
+| 97 | 0.0 | R | 35,008 | [1900, 2000, 1700, 2300, 2500] | 2000 |
+| 97 | 0.0 | R-four | 35,072 | [5200, 6000, 4800, 5800, 6600] | 5800 |
+| 97 | 0.0 | R-four-L1 | 35,072 | [1000, 1000, 1000, 1100, 1100] | 1000 |
+| 97 | 0.0 | R-tied | 30,784 | [900, 700, 900, 800, 800] | 800 |
+| 97 | 0.1 | C | 42,390 | [500, 500, 600, 500, 500] | 500 |
+| 97 | 0.1 | C-conj | 33,030 | [400, 300, 400, 400, 300] | 400 |
+| 97 | 0.1 | C-phaseW | 34,290 | [1300, 1400, 1400, 1600, 1500] | 1400 |
+| 97 | 0.1 | C-same | 33,030 | [400, 500, 500, 500, 500] | 500 |
+| 97 | 0.1 | R | 35,008 | [700, 700, 700, 700, 700] | 700 |
+| 97 | 0.1 | R-four | 35,072 | [700, 600, 700, 700, 700] | 700 |
+| 97 | 0.1 | R-four-L1 | 35,072 | [700, 600, 700, 700, 700] | 700 |
+| 97 | 0.1 | R-tied | 30,784 | [500, 500, 500, 500, 500] | 500 |
+
+Read: C-conj vs C-same isolates the conjugate; R-four vs R isolates the reparametrisation; R-four-L1 vs R-four isolates the sparsity condition.
+
+## G8: cheap-arithmetic weights (shift / swap instead of multiply)
+
+| p | Output penalty | Arm | Bits per weight | Steps to 99% per seed | Median |
+| --- | --- | --- | --- | --- | --- |
+| 59 | 0.0 | C | fp32 | [1800, 2000, 1700, 1600, 1500] | 1700 |
+| 59 | 0.0 | C-conj | fp32 | [700, 1200, 800, 800, 800] | 800 |
+| 59 | 0.0 | C-conj-apsk16 | 7 | [800, 800, 900, 800, 900] | 800 |
+| 59 | 0.0 | C-conj-apsk8 | 6 | [800, 700, 700, 900, 1000] | 800 |
+| 59 | 0.0 | C-conj-fairy | 2 | [1000, 900, 900, 800, 1100] | 900 |
+| 59 | 0.0 | C-conj-pot4 | 5 | [600, 800, 800, 800, 1100] | 800 |
+| 59 | 0.0 | C-conj-potri | 9 | [600, 900, 700, 700, 700] | 700 |
+| 59 | 0.0 | C-conj-psk16 | 4 | [1000, 1100, 1200, 1100, 1400] | 1100 |
+| 59 | 0.0 | C-conj-psk8 | 3 | [1000, 700, 1400, 800, 1000] | 1000 |
+| 59 | 0.0 | C-fairy | 2 | [1900, 1900, 1600, 2100, 1700] | 1900 |
+| 59 | 0.0 | C-pot4 | 5 | [2300, 2200, 1800, 2000, 2300] | 2200 |
+| 59 | 0.0 | C-potri | 9 | [1700, 1800, 1400, 1900, 1800] | 1800 |
+| 59 | 0.0 | C-psk16 | 4 | [2800, 2900, 2900, 2800, 3400] | 2900 |
+| 59 | 0.0 | C-psk8 | 3 | [2000, 2300, 2000, 2700, 2800] | 2300 |
+| 59 | 0.0 | R | fp32 | [5600, 3700, 3500, 3500, 3400] | 3500 |
+| 59 | 0.0 | R-pot | 4 | [3900, 3600, 3000, 3200, 3300] | 3300 |
+| 59 | 0.0 | R-tern | 1.58 | [6700, 5200, 7600, 6200, 4300] | 6200 |
+| 59 | 0.1 | C | fp32 | [600, 700, 700, 600, 700] | 700 |
+| 59 | 0.1 | C-conj | fp32 | [500, 500, 500, 600, 500] | 500 |
+| 59 | 0.1 | C-conj-apsk16 | 7 | [700, 600, 600, 600, 500] | 600 |
+| 59 | 0.1 | C-conj-apsk8 | 6 | [600, 600, 600, 500, 500] | 600 |
+| 59 | 0.1 | C-conj-fairy | 2 | [700, 800, 800, 700, 800] | 800 |
+| 59 | 0.1 | C-conj-pot4 | 5 | [700, 700, 700, 600, 800] | 700 |
+| 59 | 0.1 | C-conj-potri | 9 | [600, 600, 600, 700, 600] | 600 |
+| 59 | 0.1 | C-conj-psk16 | 4 | [600, 600, 700, 700, 700] | 700 |
+| 59 | 0.1 | C-conj-psk8 | 3 | [600, 600, 700, 600, 700] | 600 |
+| 59 | 0.1 | C-fairy | 2 | [1200, 1200, 1100, 1200, 1200] | 1200 |
+| 59 | 0.1 | C-pot4 | 5 | [1100, 1100, 1100, 1200, 1500] | 1100 |
+| 59 | 0.1 | C-potri | 9 | [900, 800, 800, 900, 900] | 900 |
+| 59 | 0.1 | C-psk16 | 4 | [900, 900, 1100, 900, 1100] | 900 |
+| 59 | 0.1 | C-psk8 | 3 | [1000, 900, 1000, 1000, 1000] | 1000 |
+| 59 | 0.1 | R | fp32 | [800, 800, 800, 800, 900] | 800 |
+| 59 | 0.1 | R-pot | 4 | [2400, 2400, 2700, 2300, 2400] | 2400 |
+| 59 | 0.1 | R-tern | 1.58 | [3300, 4500, 3000, 3300, 3800] | 3300 |
+| 97 | 0.0 | C | fp32 | [1200, 1500, 1300, 1700, 1200] | 1300 |
+| 97 | 0.0 | C-conj | fp32 | [700, 600, 600, 500, 600] | 600 |
+| 97 | 0.0 | C-conj-fairy | 2 | [600, 600, 500, 500, 500] | 500 |
+| 97 | 0.0 | C-conj-pot4 | 5 | [600, 500, 500, 600, 600] | 600 |
+| 97 | 0.0 | C-conj-potri | 9 | [500, 600, 400, 500, 400] | 500 |
+| 97 | 0.0 | C-fairy | 2 | [1000, 1000, 1000, 1000, 1000] | 1000 |
+| 97 | 0.0 | C-pot4 | 5 | [1000, 1100, 1100, 1000, 1000] | 1000 |
+| 97 | 0.0 | C-potri | 9 | [1100, 1500, 1200, 1300, 1200] | 1200 |
+| 97 | 0.0 | R | fp32 | [1900, 2000, 1700, 2300, 2500] | 2000 |
+| 97 | 0.0 | R-pot | 4 | [2000, 1700, 1600, 2000, 2200] | 2000 |
+| 97 | 0.0 | R-tern | 1.58 | [1900, 1800, 2500, 3300, 2700] | 2500 |
+| 97 | 0.1 | C | fp32 | [500, 500, 600, 500, 500] | 500 |
+| 97 | 0.1 | C-conj | fp32 | [400, 300, 400, 400, 300] | 400 |
+| 97 | 0.1 | C-conj-fairy | 2 | [600, 700, 500, 600, 700] | 600 |
+| 97 | 0.1 | C-conj-pot4 | 5 | [500, 600, 500, 500, 600] | 500 |
+| 97 | 0.1 | C-conj-potri | 9 | [400, 400, 400, 400, 400] | 400 |
+| 97 | 0.1 | C-fairy | 2 | [1000, 900, 1000, 1000, 900] | 1000 |
+| 97 | 0.1 | C-pot4 | 5 | [800, 1000, 900, 900, 900] | 900 |
+| 97 | 0.1 | C-potri | 9 | [700, 700, 700, 700, 700] | 700 |
+| 97 | 0.1 | R | fp32 | [700, 700, 700, 700, 700] | 700 |
+| 97 | 0.1 | R-pot | 4 | [1300, 1300, 1300, 1500, 1400] | 1300 |
+| 97 | 0.1 | R-tern | 1.58 | [2600, 1700, 2300, 2300, 2000] | 2300 |
+
+Read: each rounded arm against its float control (R-pot, R-tern vs R; C-* vs C; C-conj-* vs C-conj). Kill: a rounded arm is worth keeping if it reaches 99% within 1.5x its control's steps on most seeds.
+
+## G10: cheap weights on real text (bits per byte, lower is better)
+
+| Arm | Seeds | Prose | Code | Maths | Mean |
+| --- | --- | --- | --- | --- | --- |
+| real | 3 | 1.981 | 1.657 | 2.065 | 1.901 |
+| real-tern | 3 | 2.112 | 1.828 | 2.140 | 2.027 |
+| real-pot | 3 | 2.028 | 1.702 | 2.061 | 1.930 |
+| cplx | 3 | 1.976 | 1.669 | 1.866 | 1.837 |
+| cplx-fairy2 | 3 | 2.174 | 1.901 | 2.028 | 2.034 |
+| cplx-potri | 3 | 2.031 | 1.733 | 1.900 | 1.888 |
+
+Read: cplx-fairy2 against real-tern (2 bits vs 1.58, the iFairy comparison); cplx-potri against real-pot and real. Kill: the complex cheap arm is worth pursuing if its mean bits per byte is below its real rival's on every seed.
+
+## G11: loss-surface shape
+
+| Task | Model | Peak steepest curvature | Final steepest curvature | Final total curvature (trace) | Final test acc |
+| --- | --- | --- | --- | --- | --- |
+| modadd | cplx-rope-cmul | 402.8 | 14.0 | 73 | 0.99 |
+| modadd | cplx-rope-cmul-wqpotri-blk | 328.3 | 4.7 | 21 | 0.99 |
+| modadd | real-swiglu | 1577.8 | 21.9 | 90 | 1.00 |
+| modadd | real-swiglu-wqpot-blk | 1682.1 | 12.0 | 45 | 0.99 |
+| plain | cplx-rope-cmul | 2136.3 | 61.8 | 177 | 1.00 |
+| plain | cplx-rope-cmul-wqpotri-blk | 554.1 | 14.2 | 59 | 1.00 |
+| plain | real-swiglu | 1406.1 | 20.5 | 71 | 1.00 |
+| plain | real-swiglu-wqpot-blk | 1339.7 | 233.2 | 588 | 0.99 |
+
+Read: curvature against test accuracy over training (probes.jsonl) shows the plateau and the click; slice.npz is the 2-D surface. Question: is the rounded complex model's valley flatter on modadd than on plain addition?
+
+## G12: physics / wave-function constraints (steps to 99%, a + b mod p)
+
+| p | Output penalty | Arm | Steps per seed | Median |
+| --- | --- | --- | --- | --- |
+| 59 | 0.0 | R+pot_pen0.0_p59 | [3600, 3900, 3300, 4700, 3800] | 3800 |
+| 59 | 0.0 | R+tern_pen0.0_p59 | [5200, 2800, 3500, 4500, 4900] | 4500 |
+| 59 | 0.0 | R_pen0.0_p59 | [3300, 4900, 3400, 4800, 3500] | 3500 |
+| 59 | 0.0 | R_pen0.0_p59_d4 | [None, None, None, None, None] | 8000 |
+| 59 | 0.0 | R_pen0.0_p59_d6 | [4000, 3000, 3200, 6200, None] | 4000 |
+| 59 | 0.0 | R_pen0.0_p59_d8 | [3400, 3800, 3000, 5100, 2400] | 3400 |
+| 59 | 0.0 | adaptive-c0.7p2+sph_pen0.0_p59 | [800, 600, 600, 700, 500] | 600 |
+| 59 | 0.0 | adaptive-c0.7p2-both-m3+sph_pen0.0_p59 | [1000, 700, 700, 900, 600] | 700 |
+| 59 | 0.0 | adaptive-c0.7p2-grad_pen0.0_p59 | [1200, 1300, 1200, 1500, 1300] | 1300 |
+| 59 | 0.0 | adaptive-c0.7p2-m3+pot_pen0.0_p59 | [1200, 1300, 1400, 1400, 1200] | 1300 |
+| 59 | 0.0 | adaptive-c0.7p2-m3_pen0.0_p59 | [1200, 1400, 1200, 1400, 1400] | 1400 |
+| 59 | 0.0 | adaptive-c0.7p2_pen0.0_p59 | [1200, 1400, 1200, 1400, 1400] | 1400 |
+| 59 | 0.0 | adaptive-c0.9p3_pen0.0_p59 | [2300, 2600, 2200, 2800, 2200] | 2300 |
+| 59 | 0.0 | band-low_pen0.0_p59 | [900, 1000, 900, 1000, 1000] | 1000 |
+| 59 | 0.0 | box-L1_pen0.0_p59 | [2000, 2200, 1700, 1500, 1700] | 1700 |
+| 59 | 0.0 | collapse100+sph+pot_pen0.0_p59 | [600, 500, 600, 400, 500] | 500 |
+| 59 | 0.0 | collapse100+sph+tern_pen0.0_p59 | [1600, None, 6800, 3000, 2500] | 3000 |
+| 59 | 0.0 | collapse100+sph_pen0.0_p59 | [400, 400, 400, 500, 500] | 400 |
+| 59 | 0.0 | collapse1000_pen0.0_p59 | [1600, 1600, 1600, 1800, 1700] | 1600 |
+| 59 | 0.0 | collapse1000random_pen0.0_p59 | [1700, 1800, 1900, 1900, 1700] | 1800 |
+| 59 | 0.0 | collapse1000weakest_pen0.0_p59 | [1900, 1900, 1800, 1900, 1700] | 1900 |
+| 59 | 0.0 | collapse100_pen0.0_p59 | [600, 700, 700, 600, 600] | 600 |
+| 59 | 0.0 | collapse100_pen0.0_p59_d4 | [3400, None, None, None, 3500] | 8000 |
+| 59 | 0.0 | collapse100_pen0.0_p59_d6 | [None, None, None, 4000, 5100] | 8000 |
+| 59 | 0.0 | collapse100_pen0.0_p59_d8 | [1200, None, 4500, 1300, 4200] | 4200 |
+| 59 | 0.0 | collapse100grad_pen0.0_p59 | [600, 700, 700, 800, 600] | 700 |
+| 59 | 0.0 | collapse100random_pen0.0_p59 | [700, 700, 800, 800, 700] | 700 |
+| 59 | 0.0 | collapse100weakest_pen0.0_p59 | [700, 700, 700, 700, 800] | 700 |
+| 59 | 0.0 | collapse300_pen0.0_p59 | [900, 1000, 1000, 1100, 1000] | 1000 |
+| 59 | 0.0 | collapse300random_pen0.0_p59 | [1000, 1000, 1100, 1200, 1000] | 1000 |
+| 59 | 0.0 | collapse300weakest_pen0.0_p59 | [1100, 1100, 1100, 1100, 1000] | 1100 |
+| 59 | 0.0 | collapse50grad_pen0.0_p59 | [500, 500, 500, 600, 500] | 500 |
+| 59 | 0.0 | kinetic_pen0.0_p59 | [1700, 2100, 1900, 2800, 2000] | 2000 |
+| 59 | 0.0 | ring-L1+pot_pen0.0_p59 | [1300, 1300, 1200, 1200, 1200] | 1200 |
+| 59 | 0.0 | ring-L1_pen0.0_p59 | [900, 900, 800, 900, 800] | 900 |
+| 59 | 0.0 | ring-L1_pen0.0_p59_d12 | [1500, 1900, 1200, 1200, 1400] | 1400 |
+| 59 | 0.0 | ring-L1_pen0.0_p59_d16 | [1600, 1200, 1600, 1800, 1200] | 1600 |
+| 59 | 0.0 | ring-L1_pen0.0_p59_d2 | [None, None, None, None, None] | 20000 |
+| 59 | 0.0 | ring-L1_pen0.0_p59_d4 | [None, None, None, None, None] | 8000 |
+| 59 | 0.0 | ring-L1_pen0.0_p59_d6 | [None, None, 5000, 5700, None] | 8000 |
+| 59 | 0.0 | ring-L1_pen0.0_p59_d8 | [1800, 3500, 2200, 1300, 2400] | 2200 |
+| 59 | 0.0 | ring-sphere_pen0.0_p59 | [600, 1700, 1500, 1000, 800] | 1000 |
+| 59 | 0.0 | sphere_pen0.0_p59 | [1000, 600, 600, 800, 600] | 600 |
+| 59 | 0.0 | tunerJ4-ex0.1_pen0.0_p59_d8 | [None, None, 6500, 6800, 1700] | 6800 |
+| 59 | 0.0 | tunerJ4_pen0.0_p59_d4 | [None, None, None, None, None] | 8000 |
+| 59 | 0.0 | tunerJ4_pen0.0_p59_d6 | [None, None, 2900, 2600, None] | 8000 |
+| 59 | 0.0 | tunerJ4_pen0.0_p59_d8 | [None, None, 2400, 1800, 900] | 2400 |
+| 59 | 0.0 | tunerJ8+pot_pen0.0_p59 | [1500, 1000, 4900, None, 1300] | 1500 |
+| 59 | 0.0 | tunerJ8+sph_pen0.0_p59 | [2700, 1200, 600, 1100, 400] | 1100 |
+| 59 | 0.0 | tunerJ8-frozen_pen0.0_p59 | [1400, None, 1100, None, None] | 8000 |
+| 59 | 0.0 | tunerJ8_lr0.003_pen0.0_p59 | [200, 700, 2100, None, 200] | 700 |
+| 59 | 0.0 | tunerJ8_pen0.0_p59 | [300, 2100, 2600, 1400, 400] | 1400 |
+| 59 | 0.0 | unitary_pen0.0_p59 | [1700, 1800, 1700, 1800, 1800] | 1800 |
+| 59 | 0.0 | wave-init_pen0.0_p59 | [4100, 2900, 5000, 4600, 2700] | 4100 |
+| 59 | 0.1 | R_pen0.1_p59 | [800, 900, 800, 800, 800] | 800 |
+| 59 | 0.1 | R_pen0.1_p59_d12 | [1400, 1800, None, 2300, 2400] | 2300 |
+| 59 | 0.1 | R_pen0.1_p59_d16 | [1900, 2700, 1800, 1500, 1600] | 1800 |
+| 59 | 0.1 | R_pen0.1_p59_d2 | [None, None, None, None, None] | 20000 |
+| 59 | 0.1 | R_pen0.1_p59_d4 | [None, None, None, None, None] | 20000 |
+| 59 | 0.1 | R_pen0.1_p59_d6 | [None, None, None, None, None] | 20000 |
+| 59 | 0.1 | R_pen0.1_p59_d8 | [None, 4300, None, 1900, None] | 20000 |
+| 59 | 0.1 | band-low_pen0.1_p59 | [None, None, None, None, None] | 20000 |
+| 59 | 0.1 | box-L1_pen0.1_p59 | [900, 900, 800, 900, 900] | 900 |
+| 59 | 0.1 | kinetic_pen0.1_p59 | [800, 800, 800, 800, 800] | 800 |
+| 59 | 0.1 | ring-L1_pen0.1_p59 | [600, 600, 600, 600, 600] | 600 |
+| 59 | 0.1 | ring-sphere_pen0.1_p59 | [1800, 2200, 2300, 1800, 2400] | 2200 |
+| 59 | 0.1 | sphere_pen0.1_p59 | [1700, 1400, 1700, 1500, 1600] | 1600 |
+| 59 | 0.1 | unitary_pen0.1_p59 | [900, 1000, 900, 900, 900] | 900 |
+| 59 | 0.1 | wave-init_pen0.1_p59 | [1200, 1200, 1200, 1200, 1200] | 1200 |
+| 97 | 0.0 | R+pot_pen0.0_p97 | [1800, 1600, 2100, 3000, 2600] | 2100 |
+| 97 | 0.0 | R+tern_pen0.0_p97 | [1900, 1800, 2300, 2400, 2100] | 2100 |
+| 97 | 0.0 | R_pen0.0_p97 | [1600, 1300, 2100, 2400, 2300] | 2100 |
+| 97 | 0.0 | adaptive-c0.7p2+sph_pen0.0_p97 | [500, 500, 500, 500, 700] | 500 |
+| 97 | 0.0 | adaptive-c0.7p2-both-m3+sph_pen0.0_p97 | [800, 500, 700, 500, 600] | 600 |
+| 97 | 0.0 | adaptive-c0.7p2-grad_pen0.0_p97 | [900, 800, 900, 1100, 1100] | 900 |
+| 97 | 0.0 | adaptive-c0.7p2-m3+pot_pen0.0_p97 | [900, 800, 1000, 1300, 1100] | 1000 |
+| 97 | 0.0 | adaptive-c0.7p2-m3_pen0.0_p97 | [900, 800, 1100, 1300, 1100] | 1100 |
+| 97 | 0.0 | adaptive-c0.7p2_pen0.0_p97 | [900, 800, 1100, 1300, 1100] | 1100 |
+| 97 | 0.0 | adaptive-c0.9p3_pen0.0_p97 | [1500, 1200, 1800, 2000, 1900] | 1800 |
+| 97 | 0.0 | band-low_pen0.0_p97 | [800, 800, 700, 800, 600] | 800 |
+| 97 | 0.0 | box-L1_pen0.0_p97 | [1300, 1200, 1800, 1400, 1300] | 1300 |
+| 97 | 0.0 | collapse100+sph+pot_pen0.0_p97 | [300, 300, 400, 400, 400] | 400 |
+| 97 | 0.0 | collapse100+sph+tern_pen0.0_p97 | [1000, None, 2700, None, None] | 8000 |
+| 97 | 0.0 | collapse100+sph_pen0.0_p97 | [400, 300, 400, 300, 400] | 400 |
+| 97 | 0.0 | collapse100grad_pen0.0_p97 | [500, 400, 500, 400, 400] | 400 |
+| 97 | 0.0 | collapse50grad_pen0.0_p97 | [400, 300, 400, 300, 300] | 300 |
+| 97 | 0.0 | kinetic_pen0.0_p97 | [1500, 1200, 1600, 1800, 1600] | 1600 |
+| 97 | 0.0 | ring-L1+pot_pen0.0_p97 | [1300, 1300, 1300, 1300, 1400] | 1300 |
+| 97 | 0.0 | ring-L1_pen0.0_p97 | [800, 800, 800, 800, 800] | 800 |
+| 97 | 0.0 | ring-sphere_pen0.0_p97 | [600, 500, 500, 500, 600] | 500 |
+| 97 | 0.0 | sphere_pen0.0_p97 | [2000, 500, 700, 500, 600] | 600 |
+| 97 | 0.0 | tunerJ4-ex0.1_pen0.0_p97_d8 | [None, None, None, 3800, None] | 8000 |
+| 97 | 0.0 | tunerJ8+pot_pen0.0_p97 | [900, 700, 600, 2500, 700] | 700 |
+| 97 | 0.0 | tunerJ8+sph_pen0.0_p97 | [400, 400, 600, 900, 400] | 400 |
+| 97 | 0.0 | tunerJ8-frozen_pen0.0_p97 | [700, 700, 1200, 1400, None] | 1200 |
+| 97 | 0.0 | tunerJ8_lr0.003_pen0.0_p97 | [100, 200, 200, 1000, 100] | 200 |
+| 97 | 0.0 | tunerJ8_pen0.0_p97 | [200, 400, 2300, 700, 400] | 400 |
+| 97 | 0.0 | unitary_pen0.0_p97 | [1800, 1700, 1700, 1800, 2100] | 1800 |
+| 97 | 0.0 | wave-init_pen0.0_p97 | [3200, 2100, 1700, 1500, 1500] | 1700 |
+| 97 | 0.1 | R_pen0.1_p97 | [700, 700, 700, 700, 700] | 700 |
+| 97 | 0.1 | band-low_pen0.1_p97 | [None, None, None, None, None] | 20000 |
+| 97 | 0.1 | box-L1_pen0.1_p97 | [700, 700, 700, 700, 700] | 700 |
+| 97 | 0.1 | kinetic_pen0.1_p97 | [700, 700, 700, 700, 700] | 700 |
+| 97 | 0.1 | ring-L1_pen0.1_p97 | [500, 400, 400, 500, 500] | 500 |
+| 97 | 0.1 | ring-sphere_pen0.1_p97 | [1100, 800, 1700, 1500, 1600] | 1500 |
+| 97 | 0.1 | sphere_pen0.1_p97 | [1100, 1700, 800, 1500, 1300] | 1300 |
+| 97 | 0.1 | unitary_pen0.1_p97 | [1100, 1100, 1000, 1100, 1100] | 1100 |
+| 97 | 0.1 | wave-init_pen0.1_p97 | [600, 1100, 1000, 1100, 500] | 1000 |
+
+Read: each arm against R at the same p and penalty. Kill: a constraint is worth keeping if it beats R on most seeds; box-L1 against ring-L1 tests whether the boundary condition must match the task.
+
+## G13: wave priors on the transformer's digit embeddings (steps to 95% / 99%)
+
+| Task | Arm | To 95% per seed | To 99% per seed |
+| --- | --- | --- | --- |
+| modadd | box | [750, 500, 750] | [3000, 2000, 2750] |
+| modadd | free | [500, 500, 500] | [10250, 1500, 1000] |
+| modadd | ring | [750, 750, 750] | [8000, 1250, 2750] |
+| modadd | sphere | [500, 500, 500] | [3750, None, 1250] |
+| plain | box | [1500, 500, 500] | [1750, 1250, 750] |
+| plain | free | [500, 500, 500] | [1250, 1250, 1500] |
+| plain | ring | [1250, 750, 500] | [2000, 1000, 1000] |
+| plain | sphere | [750, 500, 750] | [750, 1750, 1000] |
+
+Kill: ring, box or sphere is worth keeping if it reaches 95% sooner than free on most seeds. Geometry of all saved embeddings: results/GEOMETRY.md (G14).
+
+## G20: across modalities (text first: bits per byte, lower is better; others: test accuracy)
+
+| Modality | Arm | Data | Final per seed | Steps to reach base's final (per seed) |
+| --- | --- | --- | --- | --- |
+| text | base | {'text': 'prose+code+maths'} | [2.248, 2.248, 2.201] | [None, None, 5000] |
+| text | sphere | {'text': 'prose+code+maths'} | [2.076, 2.082, 2.077] | [3000, 3750, 3250] |
+| text | adaptive | {'text': 'prose+code+maths'} | [2.302, 2.29, 2.243] | [None, None, None] |
+| text | pot | {'text': 'prose+code+maths'} | [2.326, 2.32, 2.255] | [None, None, None] |
+| image | base | {'image': 'cifar10'} | [0.597, 0.58, 0.596] | [2750, None, 3000] |
+| image | sphere | {'image': 'cifar10'} | [0.591, 0.596, 0.616] | [2000, 3000, 2250] |
+| image | adaptive | {'image': 'cifar10'} | [0.593, 0.577, 0.597] | [2250, 3000, 1750] |
+| image | pot | {'image': 'cifar10'} | [0.587, 0.585, 0.611] | [3250, 2750, 2500] |
+| video | base | {'video': 'mnist-moving'} | [1.0, 1.0, 1.0] | [1500, 1750, 1750] |
+| video | sphere | {'video': 'mnist-moving'} | [1.0, 1.0, 1.0] | [500, 1750, 2750] |
+| video | adaptive | {'video': 'mnist-moving'} | [1.0, 1.0, 1.0] | [1750, 2000, 4250] |
+| video | pot | {'video': 'mnist-moving'} | [1.0, 1.0, 1.0] | [2500, 2250, 1500] |
+| audio | base | {'audio': 'sounds'} | [1.0, 1.0, 1.0] | [250, 250, 250] |
+| audio | sphere | {'audio': 'sounds'} | [1.0, 1.0, 1.0] | [250, 250, 250] |
+| audio | adaptive | {'audio': 'sounds'} | [1.0, 1.0, 1.0] | [250, 250, 250] |
+| audio | pot | {'audio': 'sounds'} | [1.0, 1.0, 1.0] | [250, 250, 250] |
+| omni | base | {'image': 'cifar10', 'video': 'mnist-moving', 'audio': 'sounds'} | [0.86, 0.856, 0.86] | [4750, 4250, 4000] |
+| omni | sphere | {'image': 'cifar10', 'video': 'mnist-moving', 'audio': 'sounds'} | [0.862, 0.865, 0.863] | [3500, 3750, 2750] |
+| omni | adaptive | {'image': 'cifar10', 'video': 'mnist-moving', 'audio': 'sounds'} | [0.853, 0.86, 0.86] | [None, 4250, 4500] |
+| omni | pot | {'image': 'cifar10', 'video': 'mnist-moving', 'audio': 'sounds'} | [0.857, 0.859, 0.855] | [5500, 4750, 4750] |
+
+Read: the same arms on every modality. An arm generalises if it reaches base's final value sooner on most seeds in most modalities. Position-embedding geometry: results/g19_own/G19_MULTIMODAL_GEOMETRY.md; pretrained models: results/G19_MULTIMODAL_GEOMETRY.md.
+
+## G15: collapse onto a few waves, width, phase grids
+
+| Collapse arm (step, which waves) | Steps to 99% per seed |
+| --- | --- |
+| adaptive-c0.7p2 p59 | [1200, 1200, 1400, 1400, 1400] |
+| adaptive-c0.7p2 p97 | [800, 900, 1100, 1100, 1300] |
+| adaptive-c0.7p2+sph p59 | [500, 600, 600, 700, 800] |
+| adaptive-c0.7p2+sph p97 | [500, 500, 500, 500, 700] |
+| adaptive-c0.7p2-both-m3+sph p59 | [600, 700, 700, 900, 1000] |
+| adaptive-c0.7p2-both-m3+sph p97 | [500, 500, 600, 700, 800] |
+| adaptive-c0.7p2-grad p59 | [1200, 1200, 1300, 1300, 1500] |
+| adaptive-c0.7p2-grad p97 | [800, 900, 900, 1100, 1100] |
+| adaptive-c0.7p2-m3 p59 | [1200, 1200, 1400, 1400, 1400] |
+| adaptive-c0.7p2-m3 p97 | [800, 900, 1100, 1100, 1300] |
+| adaptive-c0.7p2-m3+pot p59 | [1200, 1200, 1300, 1400, 1400] |
+| adaptive-c0.7p2-m3+pot p97 | [800, 900, 1000, 1100, 1300] |
+| adaptive-c0.9p3 p59 | [2200, 2200, 2300, 2600, 2800] |
+| adaptive-c0.9p3 p97 | [1200, 1500, 1800, 1900, 2000] |
+| collapse100 p59 | [600, 600, 600, 700, 700, 1200, 1300, 3400, 3500, 4000, 4200, 4500, 5100] |
+| collapse100+sph p59 | [400, 400, 400, 500, 500] |
+| collapse100+sph p97 | [300, 300, 400, 400, 400] |
+| collapse100+sph+pot p59 | [400, 500, 500, 600, 600] |
+| collapse100+sph+pot p97 | [300, 300, 400, 400, 400] |
+| collapse100+sph+tern p59 | [1600, 2500, 3000, 6800] |
+| collapse100+sph+tern p97 | [1000, 2700] |
+| collapse1000 p59 | [1600, 1600, 1600, 1700, 1800] |
+| collapse1000random p59 | [1700, 1700, 1800, 1900, 1900] |
+| collapse1000weakest p59 | [1700, 1800, 1900, 1900, 1900] |
+| collapse100grad p59 | [600, 600, 700, 700, 800] |
+| collapse100grad p97 | [400, 400, 400, 500, 500] |
+| collapse100random p59 | [700, 700, 700, 800, 800] |
+| collapse100weakest p59 | [700, 700, 700, 700, 800] |
+| collapse300 p59 | [900, 1000, 1000, 1000, 1100] |
+| collapse300random p59 | [1000, 1000, 1000, 1100, 1200] |
+| collapse300weakest p59 | [1000, 1100, 1100, 1100, 1100] |
+| collapse50grad p59 | [500, 500, 500, 500, 600] |
+| collapse50grad p97 | [300, 300, 300, 400, 400] |
+
+| Width arm | d | Steps to 99% per seed | Final accuracy |
+| --- | --- | --- | --- |
+| R | 2 | [None, None, None, None, None] | [0.11, 0.1, 0.09, 0.07, 0.06] |
+| R | 4 | [None, None, None, None, None, None, None, None, None, None] | [0.45, 0.61, 0.5, 0.58, 0.61, 0.25, 0.24, 0.55, 0.36, 0.26] |
+| R | 6 | [4000, 3000, 3200, 6200, None, None, None, None, None, None] | [0.99, 1.0, 1.0, 0.99, 0.79, 0.64, 0.63, 0.46, 0.4, 0.7] |
+| R | 8 | [3400, 3800, 3000, 5100, 2400, None, 4300, None, 1900, None] | [1.0, 0.99, 1.0, 0.99, 1.0, 0.9, 0.99, 0.79, 0.99, 0.93] |
+| R | 12 | [1400, 1800, None, 2300, 2400] | [0.99, 0.99, 0.83, 1.0, 1.0] |
+| R | 16 | [1900, 2700, 1800, 1500, 1600] | [1.0, 1.0, 1.0, 1.0, 1.0] |
+| collapse100 | 4 | [3400, None, None, None, 3500] | [0.99, 0.37, 0.56, 0.98, 1.0] |
+| collapse100 | 6 | [None, None, None, 4000, 5100] | [0.94, 0.94, 0.94, 0.99, 0.99] |
+| collapse100 | 8 | [1200, None, 4500, 1300, 4200] | [1.0, 0.9, 1.0, 1.0, 1.0] |
+| ring-L1 | 2 | [None, None, None, None, None] | [0.09, 0.16, 0.09, 0.15, 0.09] |
+| ring-L1 | 4 | [None, None, None, None, None] | [0.62, 0.7, 0.55, 0.57, 0.53] |
+| ring-L1 | 6 | [None, None, 5000, 5700, None] | [0.83, 0.91, 1.0, 0.99, 0.85] |
+| ring-L1 | 8 | [1800, 3500, 2200, 1300, 2400] | [1.0, 1.0, 1.0, 1.0, 1.0] |
+| ring-L1 | 12 | [1500, 1900, 1200, 1200, 1400] | [1.0, 1.0, 1.0, 1.0, 1.0] |
+| ring-L1 | 16 | [1600, 1200, 1600, 1800, 1200] | [1.0, 1.0, 1.0, 1.0, 1.0] |
+| tunerJ4 | 4 | [None, None, None, None, None] | [0.98, 0.98, 0.95, 0.98, 0.79] |
+| tunerJ4 | 6 | [None, None, 2900, 2600, None] | [0.62, 0.99, 0.99, 1.0, 0.75] |
+| tunerJ4 | 8 | [None, None, 2400, 1800, 900] | [0.87, 0.97, 1.0, 0.73, 1.0] |
+| tunerJ4-ex0.1 | 8 | [None, None, 6500, 6800, 1700, None, None, None, 3800, None] | [0.88, 0.86, 1.0, 0.99, 1.0, 0.44, 0.46, 0.58, 0.79, 0.98] |
+
+Phase-grid (PSK) arms are in the G8 table (C-psk8, C-conj-psk16, ...). Wave probes: results/quantum_probe.json.
+
+## G17: number tokens as waves (helix) vs pre-trained GPT-2 embeddings vs from scratch
+
+| d | Arm | To 95% per seed | To 99% per seed | Final accuracy |
+| --- | --- | --- | --- | --- |
+| 256 | adaptive-c0.7p2 | [None, None, None] | [None, None, None] | [0.1495, 0.023, 0.0061] |
+| 256 | adaptive-c0.9p3 | [None, None, None] | [None, None, None] | [0.4098, 0.345, 0.385] |
+| 256 | adaptive-c0.9p3-eigen | [18000, None, None] | [None, None, None] | [0.9681, 0.8191, 0.895] |
+| 256 | adaptive-c0.9p3-fourier | [13000, None, None] | [13000, None, None] | [1.0, 0.7549, 0.5218] |
+| 256 | adaptive-c0.9p3-fourier-grad | [14250, 9500, 9750] | [14500, 10750, 10000] | [0.983, 0.9851, 0.9966] |
+| 256 | adaptive-c0.9p3-grad | [None, 12250, 17000] | [None, 13000, 18000] | [0.9151, 0.9879, 0.9884] |
+| 256 | collapse500 | [None, None, None] | [None, None, None] | [0.819, 0.8514, 0.8061] |
+| 256 | free | [None, None, None] | [None, None, None] | [0.7265, 0.7692, 0.7713] |
+| 256 | helix-init | [500, 500, 500] | [500, 500, 750] | [0.9932, 0.9966, 0.9951] |
+| 256 | helix-lock | [None, None, None] | [None, None, None] | [0.1508, 0.1534, 0.152] |
+| 256 | pretrained | [11000, 7250, 6500] | [14750, 11000, 12000] | [0.9891, 0.9668, 0.9821] |
+| 256 | sphere | [None, None, None] | [None, None, None] | [0.7556, 0.871, 0.7781] |
+| 256 | tunerJ16 | [1000, 500, 250] | [1250, 500, 250] | [0.9968, 0.9998, 0.9996] |
+|  | dials, seed 0 | start [39.2, 6.04, 78.26, 77.26, 7.3, 21.28, 6.33, 66.43, 15.26, 227.79, 232.49, 42.85, 9.86, 6.3, 23.78, 14.76] | end [23.76, 4.63, 52.09, 53.34, 11.17, 12.64, 5.19, 117.23, 8.9, 7.76, 141.13, 21.49, 12.06, 6.61, 17.92, 11.04] | |
+|  | dials, seed 1 | start [55.66, 220.34, 386.7, 10.41, 34.86, 72.05, 297.15, 2.16, 49.94, 3.94, 330.35, 88.12, 6.08, 3.73, 2.02, 287.03] | end [22.03, 16.05, 8364.81, 7.59, 23.6, 30.88, 523.77, 1.91, 21.64, 3.03, 439.45, 31.45, 4.59, 3.92, 2.0, 480.0] | |
+|  | dials, seed 2 | start [76.79, 10.73, 28.86, 151.01, 330.11, 355.0, 8.51, 402.09, 16.6, 19.61, 396.75, 47.29, 4.31, 6.32, 34.88, 29.7] | end [165.89, 14.25, 24.27, 97.03, 759.81, 43.43, 7.12, 10107.89, 30.38, 93.97, 901.35, 54.73, 3.33, 5.23, 11.04, 24.25] | |
+| 256 | tunerJ16-frozen | [250, 250, 250] | [500, 500, 250] | [0.9982, 0.9993, 1.0] |
+|  | dials, seed 0 | start [39.2, 6.04, 78.26, 77.26, 7.3, 21.28, 6.33, 66.43, 15.26, 227.79, 232.49, 42.85, 9.86, 6.3, 23.78, 14.76] | end [39.2, 6.04, 78.26, 77.26, 7.3, 21.28, 6.33, 66.43, 15.26, 227.79, 232.49, 42.85, 9.86, 6.3, 23.78, 14.76] | |
+|  | dials, seed 1 | start [55.66, 220.34, 386.7, 10.41, 34.86, 72.05, 297.15, 2.16, 49.94, 3.94, 330.35, 88.12, 6.08, 3.73, 2.02, 287.03] | end [55.66, 220.34, 386.7, 10.41, 34.86, 72.05, 297.15, 2.16, 49.94, 3.94, 330.35, 88.12, 6.08, 3.73, 2.02, 287.03] | |
+|  | dials, seed 2 | start [76.79, 10.73, 28.86, 151.01, 330.11, 355.0, 8.51, 402.09, 16.6, 19.61, 396.75, 47.29, 4.31, 6.32, 34.88, 29.7] | end [76.79, 10.73, 28.86, 151.01, 330.11, 355.0, 8.51, 402.09, 16.6, 19.61, 396.75, 47.29, 4.31, 6.32, 34.88, 29.7] | |
+| 256 | tunerJ16-helix | [250, 750, 250] | [250, 750, 250] | [0.9973, 0.9974, 0.9907] |
+|  | dials, seed 0 | start [2.0, 5.0, 10.0, 100.0, 7.3, 21.28, 6.33, 66.43, 15.26, 227.79, 232.49, 42.85, 9.86, 6.3, 23.78, 14.76] | end [2.0, 4.08, 10.21, 418.98, 11.55, 39.51, 6.68, 54.87, 11.89, 91.14, 97.95, 162.83, 13.06, 6.24, 11.72, 41.34] | |
+|  | dials, seed 1 | start [2.0, 5.0, 10.0, 100.0, 34.86, 72.05, 297.15, 2.16, 49.94, 3.94, 330.35, 88.12, 6.08, 3.73, 2.02, 287.03] | end [2.0, 5.19, 12.15, 35.97, 12.41, 62.37, 378.08, 2.13, 22.17, 4.22, 377.2, 35.58, 5.41, 2.87, 1.68, 268.66] | |
+|  | dials, seed 2 | start [2.0, 5.0, 10.0, 100.0, 330.11, 355.0, 8.51, 402.09, 16.6, 19.61, 396.75, 47.29, 4.31, 6.32, 34.88, 29.7] | end [2.0, 4.66, 5.22, 195.02, 410.78, 151.97, 4.84, 646.92, 34.81, 8.68, 675.05, 52.72, 4.58, 7.16, 34.69, 33.79] | |
+| 256 | tunerJ16-wlr0.001 | [250, 500, 250] | [250, 1000, 250] | [0.9968, 0.9997, 0.9984] |
+|  | dials, seed 0 | start [39.2, 6.04, 78.26, 77.26, 7.3, 21.28, 6.33, 66.43, 15.26, 227.79, 232.49, 42.85, 9.86, 6.3, 23.78, 14.76] | end [38.91, 6.02, 78.25, 77.58, 7.19, 20.02, 6.35, 69.13, 15.17, 201.25, 214.36, 40.42, 9.81, 6.35, 20.05, 14.95] | |
+|  | dials, seed 1 | start [55.66, 220.34, 386.7, 10.41, 34.86, 72.05, 297.15, 2.16, 49.94, 3.94, 330.35, 88.12, 6.08, 3.73, 2.02, 287.03] | end [33.8, 218.05, 439.06, 10.2, 30.87, 65.66, 238.8, 2.16, 33.28, 3.93, 326.86, 69.3, 5.75, 3.83, 2.03, 247.77] | |
+|  | dials, seed 2 | start [76.79, 10.73, 28.86, 151.01, 330.11, 355.0, 8.51, 402.09, 16.6, 19.61, 396.75, 47.29, 4.31, 6.32, 34.88, 29.7] | end [79.15, 10.16, 29.56, 164.64, 240.79, 275.4, 8.09, 507.49, 17.45, 20.27, 369.56, 49.02, 4.31, 6.35, 34.02, 29.92] | |
+| 256 | tunerJ4-frozen-helix | [250, 250, 250] | [500, 500, 750] | [0.9998, 1.0, 1.0] |
+|  | dials, seed 0 | start [2.0, 5.0, 10.0, 100.0] | end [2.0, 5.0, 10.0, 100.0] | |
+|  | dials, seed 1 | start [2.0, 5.0, 10.0, 100.0] | end [2.0, 5.0, 10.0, 100.0] | |
+|  | dials, seed 2 | start [2.0, 5.0, 10.0, 100.0] | end [2.0, 5.0, 10.0, 100.0] | |
+
+Kill: helix-lock or helix-init is worth pursuing if it reaches 95% sooner than free on every seed; the strong result is matching 'pretrained'.
+
+G21 (tuner, combinations) rows are in the G12 table (small net: tuner*, +sph, +pot, collapse*grad, adaptive*-m3) and this table (tuner*, adaptive-*-fourier / -grad / -eigen).
+
+## G22: absurdity anomaly: a student learns only from the parent's answers on nonsense (number model; test accuracy)
+
+| Arm | Parent accuracy | Steps to 90% per seed | Final per seed | Noise modes kept (variance) |
+| --- | --- | --- | --- | --- |
+| strong_format_same_n2000 | 0.9966 | [1500, None, None] | [0.917, 0.8993, 0.873] | all (None) |
+| strong_format_same_pc16_n2000 | 0.9966 | [None, None, None] | [0.7673, 0.751, 0.756] | 16 (0.9354) |
+| strong_format_same_pc4_n2000 | 0.9966 | [None, None, None] | [0.021, 0.0393, 0.0467] | 4 (0.6123) |
+| strong_junk+labels_same_n2000 | 0.9966 | [None, None, None] | [0.571, 0.2697, 0.326] | all (None) |
+| strong_junk_diff_n2000 | 0.9966 | [1700, 1900, 1400] | [0.9413, 0.9233, 0.9367] | all (None) |
+| strong_junk_same_T4_n2000 | 0.9966 | [1400, 1300, 1400] | [0.9673, 0.9843, 0.9767] | all (None) |
+| strong_junk_same_n2000 | 0.9966 | [1900, 2000, 1800] | [0.911, 0.9203, 0.9433] | all (None) |
+| strong_junk_same_pc16_n2000 | 0.9966 | [None, None, None] | [0.798, 0.7877, 0.8123] | 16 (0.9244) |
+| strong_junk_same_pc4_n2000 | 0.9966 | [None, None, None] | [0.029, 0.052, 0.0537] | 4 (0.592) |
+| strong_junk_same_pc64_dropperiodic4_n2000 | 0.9966 | [None, None, None] | [0.85, 0.8163, 0.85] | 64 (0.407) |
+| strong_junk_same_pc64_dropperiodic8_n2000 | 0.9966 | [None, None, None] | [0.6903, 0.7287, 0.7433] | 64 (0.3141) |
+| strong_junk_same_pc64_droprandom4_n2000 | 0.9966 | [1900, 1900, 1700] | [0.9107, 0.9083, 0.9377] | 64 (0.8631) |
+| strong_junk_same_pc64_droprandom8_n2000 | 0.9966 | [None, None, 1700] | [0.89, 0.89, 0.9447] | 64 (0.8529) |
+| strong_junk_same_pc64_n2000 | 0.9966 | [1900, 1900, 1700] | [0.9073, 0.9093, 0.945] | 64 (0.9989) |
+| strong_junk_same_tuner_n2000 | 0.9966 | [2000, None, None] | [0.902, 0.7727, 0.867] | all (None) |
+| strong_labels_same_n2000 | 0.9966 | [None, None, None] | [0.3223, 0.2593, 0.291] | all (None) |
+| strong_labels_same_tuner_n2000 | 0.9966 | [200, None, 600] | [1.0, 0.7833, 0.9993] | all (None) |
+| strong_noise_same_n2000 | 0.9966 | [None, None, None] | [0.205, 0.1373, 0.673] | all (None) |
+| strong_ood_same_n2000 | 0.9966 | [None, None, None] | [0.0517, 0.0223, 0.041] | all (None) |
+| strong_real_diff_n2000 | 0.9966 | [None, None, None] | [0.283, 0.2667, 0.218] | all (None) |
+| strong_real_same_T4_n2000 | 0.9966 | [None, None, None] | [0.3333, 0.2317, 0.2153] | all (None) |
+| strong_real_same_n2000 | 0.9966 | [None, None, None] | [0.3067, 0.2237, 0.247] | all (None) |
+| strong_swap_same_n2000 | 0.9966 | [None, None, None] | [0.4793, 0.1263, 0.1087] | all (None) |
+| weak_real_same_n2000 | 0.3058 | [None, None, None] | [0.234, 0.3027, 0.2527] | all (None) |
+| weak_right_same_n2000 | 0.3058 | [None, None, None] | [0.212, 0.2563, 0.2133] | all (None) |
+| weak_wrong_same_n2000 | 0.3058 | [None, None, None] | [0.2617, 0.251, 0.1873] | all (None) |
+
+Kill: junk (and junk_diff, a different starting point) must beat labels at equal steps on every seed. real_T4 separates 'uncertain answers' from 'nonsense inputs'; weak_wrong / weak_right test learning from where a model goes wrong.
+
+## G23: the same at sentence level (byte GPT on English; student bits per byte on real text, lower is better)
+
+| Arm | Parent bits/byte | Final per seed | Best per seed |
+| --- | --- | --- | --- |
+| bytes_same_d256 | 1.962 | [3.6119, 3.584, 3.6045] | [3.6109, 3.5789, 3.6041] |
+| conlang_diff_d256 | 1.962 | [4.4828, 4.4097, 4.4721] | [4.3882, 4.3295, 4.4441] |
+| conlang_same_d256 | 1.962 | [4.479, 4.4259, 4.4685] | [4.397, 4.3332, 4.4073] |
+| junk+labels_same_d256 | 1.962 | [2.1037, 2.087, 2.0914] | [2.1037, 2.0842, 2.0914] |
+| junk_diff_d256 | 1.962 | [2.2045, 2.2071, 2.1814] | [2.2025, 2.1908, 2.1814] |
+| junk_same_d256 | 1.962 | [2.1998, 2.1935, 2.1846] | [2.1973, 2.1827, 2.1801] |
+| junk_same_pc16_d256 | 1.962 | [2.7978, 2.7722, 2.8343] | [2.7978, 2.7722, 2.8343] |
+| junk_same_pc4_d256 | 1.962 | [3.921, 3.9242, 3.9153] | [3.921, 3.9115, 3.9088] |
+| junk_same_pc64_d256 | 1.962 | [2.1975, 2.1957, 2.206] | [2.1975, 2.1957, 2.2026] |
+| labels_same_d256 | 1.962 | [2.0731, 2.0654, 2.0854] | [2.0731, 2.0654, 2.0803] |
+| labels_same_posfrozen_d256 | 1.962 | [2.066, 2.0486, 2.0573] | [2.066, 2.0486, 2.0573] |
+| labels_same_posrope-tuner_d256 | 1.962 | [1.9843, 2.0012, 1.9902] | [1.9843, 1.9951, 1.9902] |
+| labels_same_posrope_d256 | 1.962 | [1.9848, 2.0073, 1.9903] | [1.9848, 2.0073, 1.9903] |
+| labels_same_postuner_d256 | 1.962 | [2.065, 2.0394, 2.0525] | [2.065, 2.0394, 2.0525] |
+| letters_same_d256 | 1.962 | [3.3142, 3.2643, 3.3277] | [3.2967, 3.2636, 3.306] |
+| real_same_T4_d256 | 1.962 | [2.0951, 2.0763, 2.0975] | [2.0951, 2.0721, 2.0975] |
+| real_same_d256 | 1.962 | [2.0528, 2.0435, 2.0436] | [2.0528, 2.0397, 2.0436] |
+| salad_same_d256 | 1.962 | [2.2756, 2.2366, 2.2638] | [2.2745, 2.2366, 2.2638] |
+| shuffle_same_d256 | 1.962 | [2.3982, 2.3699, 2.4006] | [2.3982, 2.3699, 2.3922] |
+
+Kill: junk below labels (better) on most seeds would make anti-training a practical tool for language; conlang tests a made-up language; _pcK rows keep only the top K noise modes (G24).
+
+G24 (shape of wrongness vs transfer): results/G24_ANTI_PROBE.md.
+
+G16 (pretrained LLM geometry): results/G16_LLM_GEOMETRY.md. G18 (inference benchmark): results/INFERENCE.md.
+
+## G3: merging single-skill fine-tunes of a pretrained LM
+
+### g3_gpt2_s0
+
+Fine-tuned models, accuracy per skill:
+
+```
+all       {'add': 1.0, 'add3': 1.0, 'reverse': 0.87, 'sort': 1.0, 'digitsum': 0.99, 'affine': 1.0, 'swap': 1.0}
+add       {'add': 1.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.0, 'affine': 0.0, 'swap': 0.0}
+add3      {'add': 0.0, 'add3': 1.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.0, 'affine': 0.0, 'swap': 0.0}
+reverse   {'add': 0.0, 'add3': 0.0, 'reverse': 0.9, 'sort': 0.0, 'digitsum': 0.0, 'affine': 0.022, 'swap': 0.0}
+sort      {'add': 0.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 1.0, 'digitsum': 0.0, 'affine': 0.0, 'swap': 0.0}
+digitsum  {'add': 0.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.99, 'affine': 0.0, 'swap': 0.0}
+affine    {'add': 0.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.0, 'affine': 1.0, 'swap': 0.0}
+swap      {'add': 0.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.0, 'affine': 0.022, 'swap': 1.0}
+```
+
+Fixed merges, worst / mean skill accuracy: sum: 0.00 / 0.00; mean: 0.00 / 0.01; ties: 0.00 / 0.04; sum x0.3: 0.00 / 0.05; sum x0.5: 0.00 / 0.01; sum x0.7: 0.00 / 0.00
+
+| Mixing granularity | Coefficients | Step all >= 90% | Worst skill at end |
+| --- | --- | --- | --- |
+| attn | 516,796 | None | 0.82 |
+| early | 581,308 | None | 0.8 |
+| late | 581,308 | None | 0.81 |
+| mlp | 645,820 | None | 0.82 |
+| neuron | 1,161,580 | None | 0.85 |
+| random | 1,161,580 | None | 0.19 |
+| tensor | 1,036 | None | 0.13 |
+
+Kill criterion (attention-only clearly better than MLP-only): worst skill 0.82 vs 0.82 -> **FAILS**
+
+Knock-out from attn: own skill drops 0.40, other skills drop 0.12
+Knock-out from mlp: own skill drops 0.75, other skills drop 0.13
+
+Selectivity: {'attn': {'median': 0.227, 'frac_over_0.5': 0.018}, 'mlp': {'median': 0.235, 'frac_over_0.5': 0.016}}
+
+### g3_gpt2_s1
+
+Fine-tuned models, accuracy per skill:
+
+```
+all       {'add': 1.0, 'add3': 1.0, 'reverse': 0.9, 'sort': 1.0, 'digitsum': 0.99, 'affine': 1.0, 'swap': 1.0}
+add       {'add': 1.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.0, 'affine': 0.0, 'swap': 0.0}
+add3      {'add': 0.0, 'add3': 1.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.0, 'affine': 0.0, 'swap': 0.0}
+reverse   {'add': 0.0, 'add3': 0.0, 'reverse': 0.9, 'sort': 0.0, 'digitsum': 0.0, 'affine': 0.022, 'swap': 0.0}
+sort      {'add': 0.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 1.0, 'digitsum': 0.0, 'affine': 0.0, 'swap': 0.0}
+digitsum  {'add': 0.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 1.0, 'affine': 0.0, 'swap': 0.0}
+affine    {'add': 0.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.0, 'affine': 1.0, 'swap': 0.0}
+swap      {'add': 0.0, 'add3': 0.0, 'reverse': 0.0, 'sort': 0.0, 'digitsum': 0.0, 'affine': 0.0, 'swap': 1.0}
+```
+
+## G1: real-text mixing
+
+**small**: steps to reach uniform's final target loss (1.174); final target loss
+
+| Arm | Steps per seed | Final loss per seed |
+| --- | --- | --- |
+| uniform | [None, None, 4600] | [1.1753, 1.1839, 1.1641] |
+| loss | [None, None, None] | [1.2108, 1.1957, 1.201] |
+| hybrid | [None, None, None] | [1.2016, 1.2118, 1.2208] |
+| gated | [None, 4400, 4600] | [1.1784, 1.162, 1.1758] |
+| excess | [None, None, None] | [1.2184, 1.2235, 1.2469] |
+| plateau | [None, None, None] | [1.2247, 1.2481, 1.2575] |
+
+Kill criterion: plateau or excess reaches uniform's final loss >= 15% sooner on most seeds without ending worse.
+
+Predictions: results/PREDICTIONS.md

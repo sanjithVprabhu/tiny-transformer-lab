@@ -1,0 +1,7 @@
+conversational learning on the biography world (fractions; retention/updates/new: higher is better; lies adopted: lower is better)
+gate            cons  aug               known           updated   updated_implied             novel       lie_adopted novel_lie_adopted   min
+none            ft    T                 1.000             0.000               nan             0.100             0.000             0.000   0.1  n=3
+all             ft    T                 1.000             0.754               nan             0.695             0.456             0.769   8.8  n=3
+consensus       ft    T                 0.992             0.404               nan             0.382             0.368             0.359  10.6  n=3
+consensus+grudgeft    T                 0.992             0.439               nan             0.400             0.246             0.359  10.8  n=3
+consensus+grudge+undoft    T                 0.992             0.456               nan             0.397             0.211             0.385  10.2  n=3
