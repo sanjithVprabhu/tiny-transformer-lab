@@ -1,0 +1,27 @@
+{
+ "base_s0": {
+  "base_lr": 0.004,
+  "train_sec": 2974.3,
+  "params": 6459648
+ },
+ "base_s1": {
+  "base_lr": 0.004,
+  "train_sec": 3374.9,
+  "params": 6459648
+ },
+ "base_s2": {
+  "base_lr": 0.004,
+  "train_sec": 3565.4,
+  "params": 6459648
+ },
+ "how": "clearn.base_model(): lr = TS.best_lr(False, 256) = 0.004, 20000 steps, batch 64, AdamW betas (0.9,0.98), warmup 200, cosine to 10%; d=256, L=8; world = convlearn/world (seed 0, 2000 people)",
+ "sha256": {
+  "base_corpus.npy": "303ad249f5535beb",
+  "base_s0.pt": "ebf372bff759b416",
+  "base_s0_state_dict.pt": "40f3bdea43cd260f",
+  "base_s1.pt": "76c4c4cea0702123",
+  "base_s1_state_dict.pt": "8cef016c9db8ac25",
+  "base_s2.pt": "606717d23dc4bb5c",
+  "base_s2_state_dict.pt": "e72b9e9eb0d5b7c5"
+ }
+}
